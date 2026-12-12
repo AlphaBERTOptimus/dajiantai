@@ -1,6 +1,7 @@
 import { h } from "../ui/dom.js";
 import { renderPricing } from "../ui/kit.js";
 import { pricingTiers, translate } from "../products/qa-eval/present.js";
+import { pageHref } from "../routes.js";
 
 export function renderHome(main, ctx) {
   const t = translate(ctx.lang);
@@ -23,9 +24,9 @@ export function renderHome(main, ctx) {
         h("h1", { id: "top", text: t("hero.title") }),
         h("p", { class: "lede", text: t("hero.lede") }),
         h("div", { class: "btn-row" }, [
-          h("a", { class: "btn btn-gold", href: "#sample", text: t("hero.primary") }),
+          h("a", { class: "btn btn-gold", href: pageHref(ctx.lang, "sample"), text: t("hero.primary") }),
           h("div", { class: "upload-cta" }, [
-            h("a", { class: "btn btn-line", href: "#trial", text: t("hero.secondary") }),
+            h("a", { class: "btn btn-line", href: pageHref(ctx.lang, "trial"), text: t("hero.secondary") }),
             h("p", { class: "limits-inline", text: t("hero.limits") }),
           ]),
         ]),
@@ -41,7 +42,7 @@ export function renderHome(main, ctx) {
           h("li", {}, [h("span", { text: t("walk.fixK") }), h("p", { text: t("walk.fix") })]),
           h("li", {}, [h("span", { text: t("walk.afterK") }), h("p", { text: t("walk.after") })]),
         ]),
-        h("a", { class: "btn btn-dark", href: "#case", text: t("walk.cta") }),
+        h("a", { class: "btn btn-dark", href: pageHref(ctx.lang, "record:R25"), text: t("walk.cta") }),
       ]),
     ]),
     h("section", { class: "section", id: "method" }, [

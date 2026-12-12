@@ -1,7 +1,9 @@
+import { BRAND } from "../brand.js";
+
 export const zh = {
-  "meta.title": "检查智能体问答记录｜Flora Huang",
-  "meta.description": "企业智能体问答记录的规则检查与修复工作台。上传问答记录和业务规则，查看问题证据、修改步骤与复测清单。规则检查，不调用模型评分。",
-  "brand": "输出对照",
+  "meta.title": BRAND.title.zh,
+  "meta.description": BRAND.description.zh,
+  "brand": BRAND.name.zh,
   "nav.sample": "示例",
   "nav.trial": "试跑",
   "nav.pricing": "价格",
@@ -12,12 +14,12 @@ export const zh = {
   "a11y.skip": "跳到主要内容",
   "a11y.lang": "语言",
   "hero.eyebrow": "企业智能体问答记录的规则检查与修复工作台",
-  "hero.small": "先跑一遍输出，再自己改",
+  "hero.small": BRAND.slogan.zh,
   "hero.title": "检查智能体问答记录，找到需要修改的回答。",
-  "hero.lede": "上传问答记录和业务规则，查看问题证据、修改步骤与复测清单。当前版本采用规则检查，不调用模型评分，也不自动修改智能体。",
+  "hero.lede": BRAND.description.zh,
   "hero.primary": "体验完整示例",
   "hero.secondary": "上传问答记录",
-  "hero.limits": "CSV / JSONL · 最多 30 行 · 200 KB 以内 · 在浏览器里处理 · 不保存",
+  "hero.limits": "CSV / JSONL · 最多 30 行 · 200 KB 以内 · 在浏览器里处理 · 不保存 · 不自动修改智能体",
   "hero.consoleTitle": "虚构示例 · 刚刚由规则算出",
   "hero.modelOff": "模型评判未启用",
   "hero.openReport": "打开完整示例报告",

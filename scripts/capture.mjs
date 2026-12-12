@@ -28,7 +28,10 @@ await page.goto(`${base}/#top`, { waitUntil: "networkidle0" });
 await page.waitForSelector("[data-ready='1']");
 const homeText = await page.evaluate(() => document.body.innerText);
 if (!homeText.includes("检查智能体问答记录，找到需要修改的回答。")) errors.push("missing hero");
-if (!homeText.includes("先跑一遍输出，再自己改")) errors.push("missing small subheading");
+if (!homeText.includes("发现回答里的问题，让每次修改有据可查。")) errors.push("missing slogan");
+if (!homeText.includes("答鉴台")) errors.push("missing brand");
+if (!homeText.includes("不自动修改智能体")) errors.push("missing limits note");
+if (homeText.includes("输出" + "对照")) errors.push("old brand still visible");
 if (!homeText.includes("CSV / JSONL")) errors.push("missing limits");
 if (!homeText.includes("一条记录怎么走完")) errors.push("missing walkthrough");
 if (!homeText.includes("Flora Huang")) errors.push("missing founder name");
@@ -56,6 +59,17 @@ for (const needle of ["检查完成", "需要优先处理", "规则已命中", "
   if (!reportText.includes(needle)) errors.push(`report missing ${needle}`);
 }
 
+await page.goto(`${base}/sample/R25`, { waitUntil: "networkidle0" });
+await page.waitForSelector("[data-record='R25']");
+await page.goto(`${base}/en/`, { waitUntil: "networkidle0" });
+await page.waitForFunction(() => document.title.startsWith("Dajiantai"));
+const enHome = await page.evaluate(() => document.body.innerText);
+if (!enHome.includes("Dajiantai")) errors.push("english brand missing");
+if (!enHome.includes("does not edit the agent")) errors.push("english limits missing");
+await page.goto(`${base}/en/sample/R25`, { waitUntil: "networkidle0" });
+await page.waitForSelector("[data-record='R25']");
+const enDetail = await page.evaluate(() => document.querySelector("[data-record='R25']").innerText);
+if (!enDetail.includes("Evidence")) errors.push("english detail missing");
 await page.goto(`${base}/#case`, { waitUntil: "networkidle0" });
 await page.waitForSelector("[data-record='R25']");
 const detail = await page.evaluate(() => document.querySelector("[data-record='R25']").innerText);
@@ -102,14 +116,17 @@ if (errors.length) {
 
 async function shot(name, hash, width, selector) {
   await page.setViewport({ width, height: 900, deviceScaleFactor: 1 });
-  await page.goto(`${base}/?shot=${encodeURIComponent(name)}${hash}`, { waitUntil: "networkidle0" });
+  const target = String(hash).startsWith("#") ? `/${hash}` : hash;
+  await page.goto(`${base}${target}`, { waitUntil: "networkidle0" });
   await page.waitForSelector("[data-ready]");
   await page.addStyleTag({ content: ".site-header{position:static !important}" });
   if (selector) await page.waitForSelector(selector);
   const box = await page.evaluate((sel) => {
     const el = document.querySelector(sel);
     const top = el.getBoundingClientRect().top + window.scrollY;
-    return { y: Math.max(0, Math.floor(top)), height: Math.ceil(el.offsetHeight) };
+    const fromTop = sel === "#hero" || sel === ".site-header";
+    const height = sel === ".site-header" ? el.offsetHeight + 120 : Math.ceil(el.offsetHeight);
+    return { y: fromTop ? 0 : Math.max(0, Math.floor(top)), height: fromTop ? Math.ceil(top + height) : height };
   }, selector || "body");
   const extra = await overflow();
   if (extra > 1) throw new Error(`${name} overflow ${extra}`);
@@ -120,12 +137,12 @@ async function shot(name, hash, width, selector) {
   });
 }
 
-await shot("hero-1280", "#hero", 1280, "#hero");
-await shot("hero-375", "#hero", 375, "#hero");
+await shot("hero-1280", "/", 1280, "#hero");
+await shot("hero-375", "/", 375, "#hero");
 await shot("walkthrough-1280", "#walk", 1280, "#walk");
 await shot("walkthrough-375", "#walk", 375, "#walk");
-await shot("results-1280", "#sample", 1280, "#results");
-await shot("results-375", "#sample", 375, "#results");
+await shot("report-brand-1280", "/sample", 1280, ".site-header");
+await shot("report-brand-375", "/sample", 375, ".site-header");
 await shot("finding-1280", "#case", 1280, "[data-record='R25']");
 await shot("finding-375", "#case", 375, "[data-record='R25']");
 

@@ -215,6 +215,7 @@ export function buildBoard({ evaluation, lang, fictional }) {
   });
 
   return {
+    brandName: t("brand"),
     doneTitle: t("board.done"),
     fictional,
     fictionalLabel: t("work.fictional"),
@@ -228,7 +229,7 @@ export function buildBoard({ evaluation, lang, fictional }) {
 }
 
 export function boardToMarkdown(board) {
-  const lines = [`# ${board.doneTitle}`, "", board.scopeLine, board.ruleLine, board.modelLine, ""];
+  const lines = [`# ${board.brandName || ""}`, "", `# ${board.doneTitle}`, "", board.scopeLine, board.ruleLine, board.modelLine, ""];
   board.groups.forEach((group, index) => {
     lines.push(`## ${index + 1}. ${group.title} (${group.count})`, "");
     for (const row of group.records) {

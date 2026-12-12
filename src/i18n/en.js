@@ -1,7 +1,9 @@
+import { BRAND } from "../brand.js";
+
 export const en = {
-  "meta.title": "Check agent Q&A logs｜Flora Huang",
-  "meta.description": "A rule-check and fix bench for enterprise agent Q&A logs. Upload the log and the business rules, then read the evidence, edit steps, and retest list. Rule checks only. No model score.",
-  "brand": "Output Check",
+  "meta.title": BRAND.title.en,
+  "meta.description": BRAND.description.en,
+  "brand": BRAND.name.en,
   "nav.sample": "Sample",
   "nav.trial": "Trial",
   "nav.pricing": "Pricing",
@@ -12,12 +14,12 @@ export const en = {
   "a11y.skip": "Skip to content",
   "a11y.lang": "Language",
   "hero.eyebrow": "A rule-check and fix bench for enterprise agent Q&A logs",
-  "hero.small": "Run the outputs once, then fix them yourself.",
+  "hero.small": BRAND.slogan.en,
   "hero.title": "Check agent Q&A logs and find the answers that need a change.",
-  "hero.lede": "Upload the Q&A log and the business rules. See the evidence, the edit steps, and the retest list. This version uses rule checks. It does not call a model to score, and it does not edit the agent.",
+  "hero.lede": BRAND.description.en,
   "hero.primary": "Try the full sample",
   "hero.secondary": "Upload a Q&A log",
-  "hero.limits": "CSV / JSONL · up to 30 rows · up to 200 KB · processed in the browser · not stored",
+  "hero.limits": "CSV / JSONL · up to 30 rows · up to 200 KB · processed in the browser · not stored · does not edit the agent",
   "hero.consoleTitle": "Fictional sample · just computed by the rules",
   "hero.modelOff": "Model judge off",
   "hero.openReport": "Open the full sample report",

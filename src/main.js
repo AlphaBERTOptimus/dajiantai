@@ -1,8 +1,19 @@
+import { BRAND } from "./brand.js";
 import { runSamplePair } from "./products/qa-eval/run.js";
 import { translate } from "./products/qa-eval/present.js";
 import { renderHome } from "./pages/home.js";
 import { renderWorkspace } from "./pages/workspace.js";
+import { pageHref, parseRoute, switchLangPath } from "./routes.js";
 import { h } from "./ui/dom.js";
+
+function brandIcon() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "brand-icon");
+  svg.setAttribute("viewBox", "0 0 128 128");
+  svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = `<rect width="128" height="128" rx="30" fill="#173B32"/><path d="M37 36H80A10 10 0 0 1 90 46V75A10 10 0 0 1 80 85H60L43 98V85H37A10 10 0 0 1 27 75V46A10 10 0 0 1 37 36Z" stroke="#F5F2E9" stroke-width="4.5" stroke-linejoin="round"/><path d="M42 53H74M42 66H62" stroke="#F5F2E9" stroke-width="4.5" stroke-linecap="round"/><path d="M78 23H102V47" stroke="#C5A568" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return svg;
+}
 
 const sample = runSamplePair();
 const state = {
@@ -10,30 +21,32 @@ const state = {
   trial: { a: null, b: null, error: null, purpose: "", rules: "" },
 };
 
-function viewFromHash() {
-  const hash = location.hash;
-  if (hash === "#case" || hash.startsWith("#sample/")) {
-    const focus = hash.startsWith("#sample/") ? decodeURIComponent(hash.slice("#sample/".length)) : "R25";
-    return { view: "sample", focus };
-  }
-  if (hash === "#sample" || hash === "#/sample" || hash === "#sop" || hash === "#/sop") return { view: "sample", focus: hash === "#sop" || hash === "#/sop" ? "R25" : "" };
-  if (hash === "#trial" || hash === "#/trial") return { view: "trial", focus: "" };
-  return { view: "home", focus: "" };
+function currentRoute() {
+  return parseRoute(location.pathname, location.hash);
 }
 
 function render() {
+  const route = currentRoute();
+  state.lang = route.lang;
   const t = translate(state.lang);
   document.title = t("meta.title");
   document.documentElement.lang = state.lang === "en" ? "en" : "zh-CN";
   const description = document.querySelector('meta[name="description"]');
   if (description) description.setAttribute("content", t("meta.description"));
+  for (const selector of ['meta[property="og:title"]', 'meta[property="og:site_name"]']) {
+    const node = document.querySelector(selector);
+    if (!node) continue;
+    node.setAttribute("content", selector.endsWith("title\"]") ? t("meta.title") : BRAND.name[state.lang]);
+  }
+  const ogDescription = document.querySelector('meta[property="og:description"]');
+  if (ogDescription) ogDescription.setAttribute("content", t("meta.description"));
 
   const nav = h("nav", { id: "site-nav", class: "nav-links" }, [
-    h("a", { href: "#sample", text: t("nav.sample") }),
-    h("a", { href: "#trial", text: t("nav.trial") }),
-    h("a", { href: "#method", text: t("nav.method") }),
-    h("a", { href: "#pricing", text: t("nav.pricing") }),
-    h("a", { href: "#bounds", text: t("nav.bounds") }),
+    h("a", { href: pageHref(state.lang, "sample"), text: t("nav.sample") }),
+    h("a", { href: pageHref(state.lang, "trial"), text: t("nav.trial") }),
+    h("a", { href: pageHref(state.lang, "#method"), text: t("nav.method") }),
+    h("a", { href: pageHref(state.lang, "#pricing"), text: t("nav.pricing") }),
+    h("a", { href: pageHref(state.lang, "#bounds"), text: t("nav.bounds") }),
   ]);
   const menuButton = h("button", {
     class: "nav-toggle",
@@ -71,12 +84,9 @@ function render() {
 
   const header = h("header", { class: "site-header" }, [
     h("div", { class: "wrap header-inner" }, [
-      h("a", { class: "brand", href: "#top" }, [
-        h("span", { class: "mark", text: "对" }),
-        h("span", { class: "brand-text" }, [
-          h("strong", { text: t("brand") }),
-          h("small", { text: "Flora Huang" }),
-        ]),
+      h("a", { class: "brand", href: pageHref(state.lang, "home") }, [
+        brandIcon(),
+        h("span", { class: "brand-name", text: BRAND.name[state.lang] }),
       ]),
       menuButton,
       nav,
@@ -88,14 +98,15 @@ function render() {
   const footer = h("footer", { class: "site-footer" }, [
     h("div", { class: "wrap footer-grid" }, [
       h("div", {}, [
-        h("p", { class: "founder-name", text: "Flora Huang" }),
+        h("p", { class: "founder-name", text: BRAND.name[state.lang] }),
+        h("p", { text: "Flora Huang" }),
         h("p", { text: t("founder.bio") }),
         h("p", { text: t("founder.note") }),
       ]),
       h("div", {}, [
         h("p", { text: t("footer.legal") }),
         h("p", { text: t("footer.privacy") }),
-        h("a", { href: "#top", text: t("footer.top") }),
+        h("a", { href: pageHref(state.lang, "#top"), text: t("footer.top") }),
       ]),
     ]),
   ]);
@@ -108,7 +119,6 @@ function render() {
     footer,
   );
 
-  const route = viewFromHash();
   const ctx = { lang: state.lang, sample, trial: state.trial, focus: route.focus, board: state.board };
   if (!state.board) state.board = { filter: "issues", openGroups: new Set(), openRecord: "", retest: new Set(), lastFocus: "" };
   ctx.board = state.board;
@@ -122,20 +132,11 @@ function render() {
 }
 
 function setLang(lang) {
-  state.lang = lang;
-  try {
-    localStorage.setItem("flora-output-lang", lang);
-  } catch {
-    /* language preference only */
-  }
+  const next = `${switchLangPath(location.pathname, lang)}${location.hash}`;
+  history.pushState({}, "", next);
   render();
 }
 
-try {
-  if (localStorage.getItem("flora-output-lang") === "en") state.lang = "en";
-} catch {
-  /* ignore */
-}
-
 window.addEventListener("hashchange", render);
+window.addEventListener("popstate", render);
 render();

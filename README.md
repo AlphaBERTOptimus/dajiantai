@@ -1,4 +1,4 @@
-# 输出对照 / Output Check
+# 答鉴台 / Dajiantai
 
 企业智能体问答记录的规则检查与修复工作台. Simplified Chinese is the default. An EN control switches the interface. The core of the page is the finding and the fix steps. Overall scores are not the headline.
 

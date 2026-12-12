@@ -1,4 +1,5 @@
 import { diffParts } from "../../engine/diff.js";
+import { pageHref } from "../../routes.js";
 import { zh } from "../../i18n/zh.js";
 import { en } from "../../i18n/en.js";
 import { sopCopy } from "./sop-copy.js";
@@ -297,7 +298,7 @@ export function pricingTiers(lang) {
       items: [t("price.free1"), t("price.free2"), t("price.free3"), t("price.free4")],
       action: "go",
       actionLabel: t("price.freeCta"),
-      href: "#sample",
+      href: pageHref(lang, "sample"),
     },
     {
       id: "once",

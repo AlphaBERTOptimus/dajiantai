@@ -7,6 +7,7 @@ import { en } from "../src/i18n/en.js";
 import { zh } from "../src/i18n/zh.js";
 import { sopCopy } from "../src/products/qa-eval/sop-copy.js";
 import { runSamplePair } from "../src/products/qa-eval/run.js";
+import { BRAND } from "../src/brand.js";
 import { buildReport } from "../src/products/qa-eval/present.js";
 import { buildBoard } from "../src/products/qa-eval/board.js";
 
@@ -128,6 +129,11 @@ const again = assessInput({
 assert.equal(again.ok, true);
 assert.equal(again.records.length, 25);
 
+assert.equal(zh.brand, BRAND.name.zh);
+assert.equal(en.brand, BRAND.name.en);
+assert.equal(zh["meta.title"], BRAND.title.zh);
+assert.equal(en["meta.title"], BRAND.title.en);
+assert.equal(zh["hero.small"], BRAND.slogan.zh);
 assert.equal(zh["scope.unsupported"], "当前版本不支持这类任务");
 assert.equal(zh["price.oncePrice"], "待定");
 assert.equal(zh["price.subPrice"], "待定");

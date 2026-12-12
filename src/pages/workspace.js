@@ -3,6 +3,8 @@ import { evaluateRun } from "../engine/evaluate.js";
 import { sampleRecordsV1 } from "../products/qa-eval/sample.js";
 import { boardToCsv, boardToMarkdown, buildBoard } from "../products/qa-eval/board.js";
 import { translate } from "../products/qa-eval/present.js";
+import { BRAND } from "../brand.js";
+import { pageHref } from "../routes.js";
 import { downloadText, h } from "../ui/dom.js";
 import { renderBoard } from "../ui/kit.js";
 
@@ -90,8 +92,8 @@ export function renderWorkspace(main, ctx, view) {
           ctx.board.openRecord = ctx.board.openRecord === key ? "" : key;
           paint();
         },
-        exportMd: () => downloadText("fix-list.md", boardToMarkdown(board), "text/markdown;charset=utf-8"),
-        exportCsv: () => downloadText("fix-list.csv", boardToCsv(board), "text/csv;charset=utf-8"),
+        exportMd: () => downloadText(`${BRAND.fileSlug}-fix-list.md`, boardToMarkdown(board), "text/markdown;charset=utf-8"),
+        exportCsv: () => downloadText(`${BRAND.fileSlug}-fix-list.csv`, boardToCsv(board), "text/csv;charset=utf-8"),
         onRetest: (id) => {
           if (ctx.board.retest.has(id)) ctx.board.retest.delete(id);
           else ctx.board.retest.add(id);
@@ -204,14 +206,14 @@ export function renderWorkspace(main, ctx, view) {
       class: "btn btn-line",
       type: "button",
       text: t("work.downloadSample"),
-      onclick: () => downloadText("fictional-qa-log.csv", recordsToCsv(sampleRecordsV1), "text/csv;charset=utf-8"),
+      onclick: () => downloadText(`${BRAND.fileSlug}-sample.csv`, recordsToCsv(sampleRecordsV1), "text/csv;charset=utf-8"),
     }),
   ]);
 
   const tabs = h("div", { class: "work-tabs" }, [
-    h("a", { href: "#sample", class: view === "sample" || view === "sop" ? "is-on" : "", text: t("work.sample") }),
-    h("a", { href: "#trial", class: view === "trial" ? "is-on" : "", text: t("work.trial") }),
-    h("a", { href: "#top", text: t("work.back") }),
+    h("a", { href: pageHref(ctx.lang, "sample"), class: view === "sample" || view === "sop" ? "is-on" : "", text: t("work.sample") }),
+    h("a", { href: pageHref(ctx.lang, "trial"), class: view === "trial" ? "is-on" : "", text: t("work.trial") }),
+    h("a", { href: pageHref(ctx.lang, "home"), text: t("work.back") }),
   ]);
 
   main.replaceChildren(
