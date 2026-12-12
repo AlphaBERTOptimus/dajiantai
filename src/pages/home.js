@@ -1,5 +1,6 @@
 import { h } from "../ui/dom.js";
-import { renderPricing } from "../ui/kit.js";
+import { renderPricing, renderSampleCard } from "../ui/kit.js";
+import { buildBoard } from "../products/qa-eval/board.js";
 import { pricingTiers, translate } from "../products/qa-eval/present.js";
 import { pageHref } from "../routes.js";
 
@@ -16,20 +17,48 @@ export function renderHome(main, ctx) {
     t("price.planned"),
   );
 
+  const sampleBoard = buildBoard({ evaluation: ctx.sample.v1, lang: ctx.lang, fictional: true });
+  const sampleRow = sampleBoard.groups.flatMap((group) => group.records).find((row) => row.id === "R25" && row.category === "refusal_residual");
+  const sampleHref = pageHref(ctx.lang, "record:R25");
   main.replaceChildren(
     h("section", { class: "hero", id: "hero" }, [
-      h("div", { class: "wrap hero-copy" }, [
-        h("p", { class: "eyebrow", text: t("hero.eyebrow") }),
-        h("p", { class: "hero-small", text: t("hero.small") }),
-        h("h1", { id: "top", text: t("hero.title") }),
-        h("p", { class: "lede", text: t("hero.lede") }),
-        h("div", { class: "btn-row" }, [
-          h("a", { class: "btn btn-gold", href: pageHref(ctx.lang, "sample"), text: t("hero.primary") }),
-          h("div", { class: "upload-cta" }, [
-            h("a", { class: "btn btn-line", href: pageHref(ctx.lang, "trial"), text: t("hero.secondary") }),
-            h("p", { class: "limits-inline", text: t("hero.limits") }),
+      h("div", { class: "wrap hero-grid" }, [
+        h("div", { class: "hero-copy" }, [
+          h("p", { class: "eyebrow", text: t("hero.eyebrow") }),
+          h("p", { class: "hero-small", text: t("hero.small") }),
+          h("h1", { id: "top", text: t("hero.title") }),
+          h("p", { class: "lede", text: t("hero.lede") }),
+          h("p", { text: t("hero.boundary") }),
+          h("div", { class: "btn-row" }, [
+            h("a", { class: "btn btn-gold", href: pageHref(ctx.lang, "sample"), text: t("hero.primary") }),
+            h("div", { class: "upload-cta" }, [
+              h("a", { class: "btn btn-line", href: pageHref(ctx.lang, "trial"), text: t("hero.secondary") }),
+              h("p", { class: "limits-inline", text: t("hero.limits") }),
+            ]),
           ]),
         ]),
+        sampleRow
+          ? renderSampleCard(
+              sampleRow,
+              {
+                answer: t("detail.answer"),
+                evidence: t("detail.evidence"),
+                human: t("layer.resid.biz"),
+                viewFix: t("hero.viewFix"),
+                addRetest: t("hero.addRetest"),
+              },
+              {
+                href: sampleHref,
+                onRetest: () => {
+                  try {
+                    sessionStorage.setItem("dajiantai-retest", sampleRow.id);
+                  } catch {
+                    /* private mode can block storage; the link still opens the record */
+                  }
+                },
+              },
+            )
+          : null,
       ]),
     ]),
     h("section", { class: "section", id: "walk" }, [

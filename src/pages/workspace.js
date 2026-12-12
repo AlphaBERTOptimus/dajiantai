@@ -21,6 +21,15 @@ function readFile(file) {
 export function renderWorkspace(main, ctx, view) {
   const t = translate(ctx.lang);
   if (!ctx.board) ctx.board = { filter: "issues", openGroups: new Set(), openRecord: "", openPassed: "", retest: new Set(), lastFocus: "" };
+  try {
+    const queued = sessionStorage.getItem("dajiantai-retest");
+    if (queued && (view === "sample" || view === "sop")) {
+      ctx.board.retest.add(queued);
+      sessionStorage.removeItem("dajiantai-retest");
+    }
+  } catch {
+    /* storage is optional */
+  }
   const progressHost = h("div", { id: "run-progress" });
   const resultHost = h("div", { id: "run-result" });
   const errorHost = h("div", { id: "run-error" });
@@ -52,7 +61,10 @@ export function renderWorkspace(main, ctx, view) {
       retestList(t("retest.incomparable"), report.incomparable),
       retestList(t("retest.missing"), report.missing),
       retestList(t("retest.added"), report.added),
-      h("p", { class: "help", text: t("retest.selected", { n: ctx.board.retest.size }) }),
+      h("p", {
+        class: "help",
+        text: ctx.board.retest.size ? t("retest.selected", { n: ctx.board.retest.size }) : t("retest.all"),
+      }),
     ]);
   };
 
@@ -68,7 +80,7 @@ export function renderWorkspace(main, ctx, view) {
         ctx.board.openPassed = "";
         ctx.board.filter = target.zone === "hit" ? "issues" : "all";
       } else if (target?.kind === "passed") {
-        ctx.board.filter = "all";
+        ctx.board.filter = "issues";
         ctx.board.openPassed = ctx.focus;
         ctx.board.openRecord = `passed:${ctx.focus}`;
       }
@@ -85,6 +97,11 @@ export function renderWorkspace(main, ctx, view) {
       count: (n) => t("board.count", { n }),
       affected: (n) => t("board.affected", { n }),
       ruleHits: (n) => t("board.ruleHits", { n }),
+      zoneHit: t("board.zoneHit"),
+      zoneReview: t("board.zoneReview"),
+      zoneUncovered: t("board.zoneUncovered"),
+      back: t("board.back"),
+      pick: t("board.pick"),
       evidence: t("detail.evidence"),
       question: t("detail.question"),
       answer: t("detail.answer"),
@@ -131,6 +148,11 @@ export function renderWorkspace(main, ctx, view) {
         togglePassed: (id) => {
           ctx.board.openPassed = ctx.board.openPassed === id ? "" : id;
           ctx.board.openRecord = ctx.board.openPassed ? `passed:${id}` : "";
+          paint();
+        },
+        closeDetail: () => {
+          ctx.board.openRecord = "";
+          ctx.board.openPassed = "";
           paint();
         },
         retestHas: (id) => ctx.board.retest.has(id),

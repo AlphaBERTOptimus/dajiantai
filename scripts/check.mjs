@@ -144,6 +144,9 @@ for (const record of sampleRecordsV1) {
 }
 assert.equal(new Set(routes.map((route) => route.canonical)).size, routes.length);
 
+assert.equal(zh["hero.title"], "找到智能体回答里的问题，并验证修改是否有效。");
+assert.ok(zh["hero.lede"].includes("上传问答记录与业务规则"));
+assert.ok(zh["hero.boundary"].includes("不调用模型评分"));
 assert.equal(zh.brand, BRAND.name.zh);
 assert.equal(en.brand, BRAND.name.en);
 assert.equal(zh["meta.title"], BRAND.title.zh);

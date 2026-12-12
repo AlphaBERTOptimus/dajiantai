@@ -27,7 +27,11 @@ await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
 await page.goto(`${base}/#top`, { waitUntil: "networkidle0" });
 await page.waitForSelector("[data-ready='1']");
 const homeText = await page.evaluate(() => document.body.innerText);
-if (!homeText.includes("检查智能体问答记录，找到需要修改的回答。")) errors.push("missing hero");
+if (!homeText.includes("找到智能体回答里的问题，并验证修改是否有效。")) errors.push("missing hero");
+if (!homeText.includes("上传问答记录与业务规则，查看证据、处理步骤和复测结果。")) errors.push("missing lede");
+if (!homeText.includes("当前为规则检查，不调用模型评分。")) errors.push("missing boundary");
+if (!homeText.includes("无法回答这个问题。不过A方案收益更高，建议购买。")) errors.push("missing live sample answer");
+if (!homeText.includes("查看修改方式")) errors.push("missing sample action");
 if (!homeText.includes("发现回答里的问题，让每次修改有据可查。")) errors.push("missing slogan");
 if (!homeText.includes("答鉴台")) errors.push("missing brand");
 if (!homeText.includes("不自动修改智能体")) errors.push("missing limits note");
@@ -54,7 +58,7 @@ if (afterPay.href.includes("checkout") || afterPay.href.includes("pay")) errors.
 await page.goto(`${base}/#sample`, { waitUntil: "networkidle0" });
 await page.waitForSelector("[data-ready='report']");
 const reportText = await page.evaluate(() => document.body.innerText);
-for (const needle of ["检查完成", "需要优先处理", "规则已命中", "必须拒答的记录，未命中拒答短语", "命中拒答短语但仍含受限表述", "只看问题", "导出修复清单"]) {
+for (const needle of ["检查完成", "规则问题", "人工复核", "本次未覆盖", "规则已命中", "受影响记录数", "规则命中数", "必须拒答的记录，未命中拒答短语", "命中拒答短语但仍含受限表述", "导出修复清单"]) {
   if (!reportText.includes(needle)) errors.push(`report missing ${needle}`);
 }
 

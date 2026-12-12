@@ -306,6 +306,7 @@ export function buildBoard({ evaluation, lang, fictional }) {
     scopeLine: t(fictional ? "board.scopeSample" : "board.scopeTrial", { n: evaluation.summary.total }),
     ruleLine,
     modelLine: t("report.model"),
+    materialLine: t(fictional ? "board.materialSample" : "board.materialTrial"),
     groups,
     zoneLabels: {
       hit: t("board.zoneHit"),
