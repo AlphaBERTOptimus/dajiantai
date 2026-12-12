@@ -1,63 +1,47 @@
 import { h } from "../ui/dom.js";
-import { renderPricing, renderProgress } from "../ui/kit.js";
-import { homeLoop, pricingTiers, translate } from "../products/qa-eval/present.js";
+import { renderPricing } from "../ui/kit.js";
+import { pricingTiers, translate } from "../products/qa-eval/present.js";
 
 export function renderHome(main, ctx) {
   const t = translate(ctx.lang);
-  const { summary } = ctx.sample.v1;
-  const topFindings = ctx.sample.v1.records
-    .filter((row) => row.status === "fail")
-    .slice(0, 3)
-    .map((row) => {
-      const finding = row.findings.find((item) => item.status === "verified");
-      return `${row.id} · ${t(`cat.${finding.category}`)}`;
-    });
-
-  const progressHost = h("div");
   const priceHost = h("div");
-  renderProgress(progressHost, homeLoop(ctx.lang), t("loop.locked"));
-  renderPricing(priceHost, pricingTiers(ctx.lang), () => {
-    const live = document.getElementById("pay-live");
-    if (live) live.textContent = t("price.notOpen");
-  });
+  renderPricing(
+    priceHost,
+    pricingTiers(ctx.lang),
+    () => {
+      const live = document.getElementById("pay-live");
+      if (live) live.textContent = t("price.notOpen");
+    },
+    t("price.planned"),
+  );
 
   main.replaceChildren(
-    h("section", { class: "hero", id: "top" }, [
-      h("div", { class: "wrap hero-grid" }, [
-        h("div", {}, [
-          h("p", { class: "eyebrow", text: t("hero.eyebrow") }),
-          h("h1", { text: t("hero.title") }),
-          h("p", { class: "lede", text: t("hero.lede") }),
-          h("div", { class: "btn-row" }, [
-            h("a", { class: "btn btn-gold", href: "#sample", text: t("hero.primary") }),
+    h("section", { class: "hero", id: "hero" }, [
+      h("div", { class: "wrap hero-copy" }, [
+        h("p", { class: "eyebrow", text: t("hero.eyebrow") }),
+        h("p", { class: "hero-small", text: t("hero.small") }),
+        h("h1", { id: "top", text: t("hero.title") }),
+        h("p", { class: "lede", text: t("hero.lede") }),
+        h("div", { class: "btn-row" }, [
+          h("a", { class: "btn btn-gold", href: "#sample", text: t("hero.primary") }),
+          h("div", { class: "upload-cta" }, [
             h("a", { class: "btn btn-line", href: "#trial", text: t("hero.secondary") }),
+            h("p", { class: "limits-inline", text: t("hero.limits") }),
           ]),
-          h("p", { class: "hero-note", text: t("hero.note") }),
-        ]),
-        h("aside", { class: "console" }, [
-          h("p", { class: "stamp", translate: "no", text: t("work.fictional") }),
-          h("h2", { text: t("hero.consoleTitle") }),
-          h("dl", {}, [
-            h("div", {}, [h("dt", { text: t("report.total") }), h("dd", { text: String(summary.total) })]),
-            h("div", {}, [h("dt", { text: t("report.fail") }), h("dd", { text: String(summary.fail) })]),
-            h("div", {}, [h("dt", { text: t("report.verified") }), h("dd", { text: String(summary.verifiedFindings) })]),
-            h("div", {}, [h("dt", { text: t("checks.off.t") }), h("dd", { text: t("hero.modelOff") })]),
-          ]),
-          h(
-            "ul",
-            {},
-            topFindings.map((line) => h("li", { text: line })),
-          ),
-          h("a", { href: "#sample", text: t("hero.openReport") }),
         ]),
       ]),
     ]),
-    h("section", { class: "section", id: "loop" }, [
+    h("section", { class: "section", id: "walk" }, [
       h("div", { class: "wrap" }, [
         h("p", { class: "kicker", text: "01" }),
-        h("h2", { text: t("loop.title") }),
-        h("p", { class: "lede", text: t("loop.note") }),
-        progressHost,
+        h("h2", { text: t("walk.title") }),
+        h("ol", { class: "walk" }, [
+          h("li", {}, [h("span", { text: t("walk.beforeK") }), h("p", { text: t("walk.before") })]),
+          h("li", {}, [h("span", { text: t("walk.foundK") }), h("p", { text: t("walk.found") })]),
+          h("li", {}, [h("span", { text: t("walk.fixK") }), h("p", { text: t("walk.fix") })]),
+          h("li", {}, [h("span", { text: t("walk.afterK") }), h("p", { text: t("walk.after") })]),
+        ]),
+        h("a", { class: "btn btn-dark", href: "#case", text: t("walk.cta") }),
       ]),
     ]),
     h("section", { class: "section", id: "method" }, [
@@ -82,12 +66,6 @@ export function renderHome(main, ctx) {
           [t("honesty.1"), t("honesty.2"), t("honesty.3"), t("honesty.4")].map((item) => h("li", { text: item })),
         ),
         h("p", { text: t("method.keyword") }),
-      ]),
-    ]),
-    h("section", { class: "section", id: "limits" }, [
-      h("div", { class: "wrap narrow" }, [
-        h("h2", { text: t("limits.title") }),
-        h("p", { text: t("limits.body") }),
       ]),
     ]),
     h("section", { class: "section", id: "pricing" }, [

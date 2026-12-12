@@ -1,6 +1,6 @@
 # 输出对照 / Output Check
 
-A self-serve checker for AI-agent Q&A logs. Simplified Chinese is the default. An EN control switches the interface.
+企业智能体问答记录的规则检查与修复工作台. Simplified Chinese is the default. An EN control switches the interface. The core of the page is the finding and the fix steps. Overall scores are not the headline.
 
 You upload a fixed-format log, say what the agent is for, and optionally add scoring rules or reference notes. The browser runs the rules and shows scores, evidence, and an executable fix list. Nothing is uploaded and nothing is stored. A person is not a required step.
 

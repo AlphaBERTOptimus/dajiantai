@@ -1,9 +1,10 @@
 import { assessInput, recordsToCsv } from "../engine/parse.js";
-import { compareEvaluations, evaluateRun } from "../engine/evaluate.js";
+import { evaluateRun } from "../engine/evaluate.js";
 import { sampleRecordsV1 } from "../products/qa-eval/sample.js";
-import { buildReport, progressSteps, translate } from "../products/qa-eval/present.js";
+import { boardToCsv, boardToMarkdown, buildBoard } from "../products/qa-eval/board.js";
+import { translate } from "../products/qa-eval/present.js";
 import { downloadText, h } from "../ui/dom.js";
-import { renderFocusedSop, renderProgress, renderReport } from "../ui/kit.js";
+import { renderBoard } from "../ui/kit.js";
 
 function readFile(file) {
   return new Promise((resolve, reject) => {
@@ -16,6 +17,7 @@ function readFile(file) {
 
 export function renderWorkspace(main, ctx, view) {
   const t = translate(ctx.lang);
+  if (!ctx.board) ctx.board = { filter: "issues", openGroups: new Set(), openRecord: "", retest: new Set(), lastFocus: "" };
   const progressHost = h("div", { id: "run-progress" });
   const resultHost = h("div", { id: "run-result" });
   const errorHost = h("div", { id: "run-error" });
@@ -30,41 +32,81 @@ export function renderWorkspace(main, ctx, view) {
     resultHost.replaceChildren();
   };
 
-  const showReport = (evaluation, { fictional, comparison }) => {
+  const showReport = (evaluation, { fictional }) => {
     errorHost.replaceChildren();
-    const report = buildReport({
-      evaluation,
-      lang: ctx.lang,
-      fictional,
-      mode: fictional ? "sample" : "trial",
-      comparison,
-    });
-    const handlers = {
-      onRetest: () => {
-        if (fictional) {
-          if (location.hash !== "#sample") location.hash = "#sample";
-          document.getElementById("comparison")?.scrollIntoView({ behavior: "smooth", block: "start" });
-        } else {
-          document.getElementById("retest-box")?.scrollIntoView({ behavior: "smooth", block: "start" });
-          document.getElementById("retest-file")?.focus();
-        }
-      },
-      onLocked: () => {
-        const live = document.getElementById("pay-live");
-        if (live) live.textContent = t("price.notOpen");
-      },
-    };
-    renderProgress(
-      progressHost,
-      progressSteps(ctx.lang, 4).map((step) => ({ ...step, state: "done" })),
-      t("loop.locked"),
-    );
-    if (view === "sop") {
-      progressHost.replaceChildren();
-      renderFocusedSop(resultHost, report, handlers);
-      return;
+    const board = buildBoard({ evaluation, lang: ctx.lang, fictional });
+    if (ctx.focus && ctx.board.lastFocus !== ctx.focus) {
+      ctx.board.lastFocus = ctx.focus;
+      const group = board.groups.find((item) => item.records.some((row) => row.id === ctx.focus));
+      if (group) {
+        ctx.board.openGroups = new Set([group.id]);
+        ctx.board.openRecord = `${group.id}:${ctx.focus}`;
+        ctx.board.filter = "issues";
+      }
     }
-    renderReport(resultHost, report, handlers);
+    const labels = {
+      issues: t("board.issues"),
+      all: t("board.all"),
+      exportMd: t("board.exportMd"),
+      exportCsv: t("board.exportCsv"),
+      priority: t("board.priority"),
+      view: t("board.view"),
+      hide: t("board.hide"),
+      passed: t("board.passed"),
+      count: (n) => t("board.count", { n }),
+      evidence: t("detail.evidence"),
+      question: t("detail.question"),
+      answer: t("detail.answer"),
+      reference: t("detail.reference"),
+      rule: t("detail.rule"),
+      facts: t("detail.facts"),
+      business: t("detail.business"),
+      fix: t("detail.fix"),
+      steps: t("detail.steps"),
+      draft: t("detail.draft"),
+      copy: t("detail.copy"),
+      copied: t("detail.copied"),
+      copyFail: t("detail.copyFail"),
+      accept: t("detail.accept"),
+      auto: t("detail.auto"),
+      human: t("detail.human"),
+      retest: t("detail.retest"),
+      retested: t("detail.retested"),
+      empty: t("report.empty"),
+    };
+    const paint = () => {
+      renderBoard(resultHost, board, ctx.board, labels, {
+        setFilter: (filter) => {
+          ctx.board.filter = filter;
+          paint();
+        },
+        toggleGroup: (id) => {
+          if (ctx.board.openGroups.has(id)) ctx.board.openGroups.delete(id);
+          else ctx.board.openGroups.add(id);
+          paint();
+        },
+        toggleRecord: (groupId, id) => {
+          const key = `${groupId}:${id}`;
+          ctx.board.openRecord = ctx.board.openRecord === key ? "" : key;
+          paint();
+        },
+        exportMd: () => downloadText("fix-list.md", boardToMarkdown(board), "text/markdown;charset=utf-8"),
+        exportCsv: () => downloadText("fix-list.csv", boardToCsv(board), "text/csv;charset=utf-8"),
+        onRetest: (id) => {
+          if (ctx.board.retest.has(id)) ctx.board.retest.delete(id);
+          else ctx.board.retest.add(id);
+          paint();
+        },
+        retestHas: (id) => ctx.board.retest.has(id),
+      });
+    };
+    progressHost.replaceChildren();
+    paint();
+    if (ctx.focus) {
+      requestAnimationFrame(() => {
+        document.querySelector(`[data-record="${ctx.focus}"]`)?.scrollIntoView({ block: "start" });
+      });
+    }
   };
 
   const runTrial = async (file, { purpose, rulesText, docFile, docText, slot }) => {
@@ -94,17 +136,15 @@ export function renderWorkspace(main, ctx, view) {
     }
     ctx.trial.error = null;
     ctx.trial.purpose = purpose;
-    const comparison = ctx.trial.a && ctx.trial.b ? compareEvaluations(ctx.trial.a, ctx.trial.b) : null;
-    showReport(slot === "b" ? ctx.trial.b : ctx.trial.a, { fictional: false, comparison });
+    showReport(evaluation, { fictional: false });
   };
 
   if (view === "sample" || view === "sop") {
-    showReport(ctx.sample.v1, { fictional: true, comparison: view === "sop" ? null : ctx.sample.comparison });
+    showReport(ctx.sample.v1, { fictional: true });
   } else if (ctx.trial.error && !ctx.trial.a) {
     showError(ctx.trial.error.code, ctx.trial.error.detail, { n: ctx.trial.error.rows });
   } else if (ctx.trial.a) {
-    const comparison = ctx.trial.b ? compareEvaluations(ctx.trial.a, ctx.trial.b) : null;
-    showReport(ctx.trial.a, { fictional: false, comparison });
+    showReport(ctx.trial.a, { fictional: false });
   }
 
   const purpose = h("textarea", {
@@ -159,43 +199,13 @@ export function renderWorkspace(main, ctx, view) {
     });
   });
 
-  const retestFile = h("input", { id: "retest-file", type: "file", accept: ".csv,.jsonl,text/csv,application/jsonl" });
-  const retestBox = h("div", { id: "retest-box", class: "retest-box" }, [
-    h("h3", { text: t("trial.second") }),
-    h("p", { text: t("trial.memory") }),
-    h("label", { for: "retest-file" }, [h("span", { text: t("work.file") }), retestFile]),
+  const samplePanel = h("div", { class: "btn-row" }, [
     h("button", {
-      class: "btn btn-dark",
+      class: "btn btn-line",
       type: "button",
-      text: t("trial.compare"),
-      onclick: async () => {
-        const picked = retestFile.files?.[0];
-        if (!picked || !ctx.trial.a) return;
-        await runTrial(picked, {
-          purpose: purpose.value || ctx.trial.purpose || "",
-          rulesText: rules.value,
-          docFile: null,
-          docText: docs.value,
-          slot: "b",
-        });
-      },
+      text: t("work.downloadSample"),
+      onclick: () => downloadText("fictional-qa-log.csv", recordsToCsv(sampleRecordsV1), "text/csv;charset=utf-8"),
     }),
-  ]);
-
-  const samplePanel = h("section", { class: "tool-form" }, [
-    h("p", { class: "stamp", translate: "no", text: t("work.fictional") }),
-    h("h2", { text: t("work.sample") }),
-    h("p", { text: ctx.sample.purpose }),
-    h("pre", { class: "rules-preview", text: ctx.sample.rulesText }),
-    h("div", { class: "btn-row" }, [
-      h("button", {
-        class: "btn btn-line",
-        type: "button",
-        text: t("work.downloadSample"),
-        onclick: () => downloadText("fictional-qa-log.csv", recordsToCsv(sampleRecordsV1), "text/csv;charset=utf-8"),
-      }),
-      h("a", { class: "btn btn-line", href: "#sop", text: t("work.openSop") }),
-    ]),
   ]);
 
   const tabs = h("div", { class: "work-tabs" }, [
@@ -207,8 +217,7 @@ export function renderWorkspace(main, ctx, view) {
   main.replaceChildren(
     h("div", { class: "wrap work" }, [
       tabs,
-      view === "trial" ? form : view === "sop" ? null : samplePanel,
-      view === "trial" ? retestBox : null,
+      view === "trial" ? form : samplePanel,
       errorHost,
       progressHost,
       resultHost,

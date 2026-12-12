@@ -17,7 +17,7 @@ export function renderProgress(container, steps, lockedLabel) {
   return list;
 }
 
-export function renderPricing(container, tiers, onLocked) {
+export function renderPricing(container, tiers, onLocked, plannedLabel = "") {
   container.replaceChildren();
   const grid = h(
     "div",
@@ -40,7 +40,12 @@ export function renderPricing(container, tiers, onLocked) {
         h(
           "ul",
           {},
-          tier.items.map((item) => h("li", { text: item })),
+          tier.items.map((item) =>
+            h("li", {}, [
+              tier.planned ? h("span", { class: "pill pill-review", text: plannedLabel }) : null,
+              document.createTextNode(item),
+            ]),
+          ),
         ),
         action,
       ]);
@@ -218,6 +223,139 @@ export function renderComparison(comparison) {
       ],
     ),
   ]);
+}
+
+function renderDetail(row, labels, handlers) {
+  const copyState = h("p", { class: "live", role: "status" });
+  return h("div", { class: "detail", dataset: { record: row.id, category: row.category } }, [
+    h("div", { class: "detail-col" }, [
+      h("h3", { text: labels.evidence }),
+      h("h4", { text: labels.question }),
+      h("p", { text: row.question || labels.empty }),
+      h("h4", { text: labels.answer }),
+      h("p", { text: row.answer || labels.empty }),
+      h("h4", { text: labels.reference }),
+      h("p", { text: row.reference || labels.empty }),
+      h("h4", { text: labels.rule }),
+      h("p", {}, [h("span", { class: `pill pill-${row.tone}`, text: row.statusLabel }), document.createTextNode(` ${row.title}`)]),
+      h("h4", { text: labels.facts }),
+      h("ul", {}, row.ruleFacts.map((item) => h("li", { text: item }))),
+      h("h4", { class: "review-label", text: labels.business }),
+      h("ul", { class: "review-list" }, row.business.map((item) => h("li", { text: item }))),
+    ]),
+    h("div", { class: "detail-col" }, [
+      h("h3", { text: labels.fix }),
+      h("h4", { text: labels.steps }),
+      h("ol", {}, row.steps.map((step) => h("li", { text: step }))),
+      h("h4", { text: labels.draft }),
+      h("p", { class: "draft-note", text: row.draftNote }),
+      h("pre", { text: row.draft }),
+      h("button", {
+        type: "button",
+        class: "btn btn-line",
+        text: labels.copy,
+        onclick: async () => {
+          try {
+            await navigator.clipboard.writeText(row.draft);
+            copyState.textContent = labels.copied;
+          } catch {
+            copyState.textContent = labels.copyFail;
+          }
+        },
+      }),
+      copyState,
+      h("h4", { text: labels.accept }),
+      h("p", {}, [h("span", { class: "pill pill-hit", text: labels.auto }), document.createTextNode(` ${row.autoCheck}`)]),
+      h("p", {}, [h("span", { class: "pill pill-review", text: labels.human }), document.createTextNode(` ${row.humanCheck}`)]),
+      h("button", {
+        type: "button",
+        class: "btn btn-dark",
+        text: handlers.retestHas(row.id) ? labels.retested : labels.retest,
+        onclick: () => handlers.onRetest(row.id),
+      }),
+    ]),
+  ]);
+}
+
+export function renderBoard(container, board, ui, labels, handlers) {
+  const groups = board.groups.filter((group) => (ui.filter === "all" ? true : true));
+  container.replaceChildren(
+    h("article", { class: "board", id: "results", dataset: { ready: "report" } }, [
+      board.fictional ? h("p", { class: "stamp", translate: "no", text: board.fictionalLabel }) : null,
+      h("h2", { text: board.doneTitle }),
+      h("p", { class: "scope-line", text: board.scopeLine }),
+      h("p", { class: "scope-line", text: board.ruleLine }),
+      h("p", { class: "model-off", text: board.modelLine }),
+      h("div", { class: "board-controls" }, [
+        h("button", {
+          type: "button",
+          class: ui.filter === "issues" ? "is-on" : "",
+          text: labels.issues,
+          "aria-pressed": ui.filter === "issues" ? "true" : "false",
+          onclick: () => handlers.setFilter("issues"),
+        }),
+        h("button", {
+          type: "button",
+          class: ui.filter === "all" ? "is-on" : "",
+          text: labels.all,
+          "aria-pressed": ui.filter === "all" ? "true" : "false",
+          onclick: () => handlers.setFilter("all"),
+        }),
+        h("button", { type: "button", text: labels.exportMd, onclick: () => handlers.exportMd() }),
+        h("button", { type: "button", text: labels.exportCsv, onclick: () => handlers.exportCsv() }),
+      ]),
+      h("h3", { text: labels.priority }),
+      h(
+        "ol",
+        { class: "priority" },
+        groups.map((group, index) => {
+          const open = ui.openGroups.has(group.id);
+          return h("li", { class: `priority-item tone-${group.tone}`, dataset: { group: group.id } }, [
+            h("div", { class: "priority-head" }, [
+              h("span", { class: "priority-num", text: String(index + 1) }),
+              h("span", { class: `pill pill-${group.tone}`, text: group.statusLabel }),
+              h("strong", { text: group.title }),
+              h("span", { class: "priority-count", text: labels.count(group.count) }),
+              h("button", {
+                type: "button",
+                class: "btn btn-line",
+                text: open ? labels.hide : labels.view,
+                onclick: () => handlers.toggleGroup(group.id),
+              }),
+            ]),
+            open
+              ? h(
+                  "div",
+                  { class: "group-rows" },
+                  group.records.map((row) =>
+                    h("div", { class: "group-row" }, [
+                      h("button", {
+                        type: "button",
+                        class: "row-toggle",
+                        text: row.question ? `${row.id} · ${row.question}` : row.title,
+                        "aria-expanded": ui.openRecord === `${group.id}:${row.id}` ? "true" : "false",
+                        onclick: () => handlers.toggleRecord(group.id, row.id),
+                      }),
+                      ui.openRecord === `${group.id}:${row.id}` ? renderDetail(row, labels, handlers) : null,
+                    ]),
+                  ),
+                )
+              : null,
+          ]);
+        }),
+      ),
+      ui.filter === "all"
+        ? h("section", { class: "passed-block" }, [
+            h("h3", { text: labels.passed }),
+            h(
+              "ul",
+              {},
+              board.passed.map((row) => h("li", {}, [h("span", { class: "pill pill-pass", text: row.statusLabel }), document.createTextNode(` ${row.id} · ${row.question}`)])),
+            ),
+          ])
+        : null,
+    ]),
+  );
 }
 
 export function renderFocusedSop(container, report, handlers) {

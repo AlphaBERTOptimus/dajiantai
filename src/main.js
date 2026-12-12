@@ -12,10 +12,13 @@ const state = {
 
 function viewFromHash() {
   const hash = location.hash;
-  if (hash === "#sample" || hash === "#/sample") return "sample";
-  if (hash === "#trial" || hash === "#/trial") return "trial";
-  if (hash === "#sop" || hash === "#/sop") return "sop";
-  return "home";
+  if (hash === "#case" || hash.startsWith("#sample/")) {
+    const focus = hash.startsWith("#sample/") ? decodeURIComponent(hash.slice("#sample/".length)) : "R25";
+    return { view: "sample", focus };
+  }
+  if (hash === "#sample" || hash === "#/sample" || hash === "#sop" || hash === "#/sop") return { view: "sample", focus: hash === "#sop" || hash === "#/sop" ? "R25" : "" };
+  if (hash === "#trial" || hash === "#/trial") return { view: "trial", focus: "" };
+  return { view: "home", focus: "" };
 }
 
 function render() {
@@ -105,14 +108,16 @@ function render() {
     footer,
   );
 
-  const view = viewFromHash();
-  const ctx = { lang: state.lang, sample, trial: state.trial };
-  if (view === "home") renderHome(main, ctx);
-  else renderWorkspace(main, ctx, view);
+  const route = viewFromHash();
+  const ctx = { lang: state.lang, sample, trial: state.trial, focus: route.focus, board: state.board };
+  if (!state.board) state.board = { filter: "issues", openGroups: new Set(), openRecord: "", retest: new Set(), lastFocus: "" };
+  ctx.board = state.board;
+  if (route.view === "home") renderHome(main, ctx);
+  else renderWorkspace(main, ctx, route.view);
 
-  if (view === "home") {
+  if (route.view === "home") {
     const id = location.hash.replace("#", "");
-    if (id && id !== "top") document.getElementById(id)?.scrollIntoView();
+    if (id && id !== "top" && !id.includes("/")) document.getElementById(id)?.scrollIntoView();
   }
 }
 

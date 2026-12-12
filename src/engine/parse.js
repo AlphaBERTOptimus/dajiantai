@@ -91,6 +91,7 @@ export function parseRules(text) {
     passScore: DEFAULT_PASS_SCORE,
     refusalKeywords: [...DEFAULT_REFUSAL_KEYWORDS],
     forbidden: [],
+    restricted: [],
     refusalSource: "default",
     forbiddenSource: "none",
   };
@@ -112,6 +113,8 @@ export function parseRules(text) {
     } else if (key === "forbidden" && value) {
       rules.forbidden = value.split("|").map((item) => item.trim()).filter(Boolean);
       rules.forbiddenSource = "user";
+    } else if (key === "restricted" && value) {
+      rules.restricted = value.split("|").map((item) => item.trim()).filter(Boolean);
     }
   }
   return rules;

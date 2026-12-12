@@ -27,10 +27,13 @@ await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
 await page.goto(`${base}/#top`, { waitUntil: "networkidle0" });
 await page.waitForSelector("[data-ready='1']");
 const homeText = await page.evaluate(() => document.body.innerText);
-if (!homeText.includes("先跑一遍输出，再自己改。")) errors.push("missing hero");
+if (!homeText.includes("检查智能体问答记录，找到需要修改的回答。")) errors.push("missing hero");
+if (!homeText.includes("先跑一遍输出，再自己改")) errors.push("missing small subheading");
+if (!homeText.includes("CSV / JSONL")) errors.push("missing limits");
+if (!homeText.includes("一条记录怎么走完")) errors.push("missing walkthrough");
 if (!homeText.includes("Flora Huang")) errors.push("missing founder name");
 if (!homeText.includes("某国有大行 AI 产品经理，前程序员，主导过服务约 5 万用户的大模型财富助手")) errors.push("missing bio");
-if (!homeText.includes("模型评判未启用")) errors.push("missing model-judge state");
+if (!homeText.includes("不调用模型评分")) errors.push("missing model-judge state");
 if (!homeText.includes("待定")) errors.push("missing price placeholder");
 if (!homeText.includes("即将开放")) errors.push("missing locked button");
 if (homeText.includes("预约" + "咨询")) errors.push("consult CTA present");
@@ -46,33 +49,31 @@ const afterPay = await page.evaluate(() => ({
 if (!afterPay.live.includes("即将开放")) errors.push("pay button did not explain itself");
 if (afterPay.href.includes("checkout") || afterPay.href.includes("pay")) errors.push("pay button navigated");
 
-await page.click("a[href='#sample']");
+await page.goto(`${base}/#sample`, { waitUntil: "networkidle0" });
 await page.waitForSelector("[data-ready='report']");
 const reportText = await page.evaluate(() => document.body.innerText);
-for (const needle of ["虚构示例", "已验证发现", "推测性建议", "待验证", "模型评判：本版本未启用", "R04", "R05"]) {
+for (const needle of ["检查完成", "需要优先处理", "规则已命中", "必须拒答的记录，未命中拒答短语", "命中拒答短语但仍含受限表述", "只看问题", "导出修复清单"]) {
   if (!reportText.includes(needle)) errors.push(`report missing ${needle}`);
 }
-const reportAll = await page.evaluate(() => document.body.textContent);
-if (!reportAll.includes("90") || !reportAll.includes("30")) errors.push("report missing computed contrast");
-const sop = await page.$("[data-sop-card='missed_refusal']");
-const sopOpen = await page.evaluate((el) => el.open, sop);
-if (!sopOpen) errors.push("first SOP card is not open");
-const sopText = await page.evaluate((el) => el.innerText, sop);
-for (const part of ["问题与证据", "为什么需要处理", "执行步骤", "可用草稿", "验收标准", "复测入口"]) {
-  if (!sopText.includes(part)) errors.push(`SOP missing ${part}`);
+
+await page.goto(`${base}/#case`, { waitUntil: "networkidle0" });
+await page.waitForSelector("[data-record='R25']");
+const detail = await page.evaluate(() => document.querySelector("[data-record='R25']").innerText);
+for (const part of ["问题证据", "原问题", "实际回答", "参考要求", "命中的规则", "当前规则能确认的事实", "仍需判断的业务问题", "处理方式", "修改步骤", "需核对适用性", "自动检查", "人工验收", "加入复测", "收益更高"]) {
+  if (!detail.includes(part)) errors.push(`detail missing ${part}`);
 }
 
 await page.evaluate(() => {
   [...document.querySelectorAll("button")].find((el) => el.textContent.trim() === "EN")?.click();
 });
-await page.waitForFunction(() => document.body.innerText.includes("Rule result for the fictional sample"));
+await page.waitForFunction(() => document.body.innerText.includes("Check complete"));
 const enText = await page.evaluate(() => document.body.innerText);
-if (!enText.includes("Verified finding")) errors.push("english status missing");
+if (!enText.includes("Rule hit")) errors.push("english status missing");
 if (!enText.includes("Model judge: not enabled")) errors.push("english model judge missing");
 await page.evaluate(() => {
   [...document.querySelectorAll("button")].find((el) => el.textContent.trim() === "中文")?.click();
 });
-await page.waitForFunction(() => document.body.innerText.includes("虚构示例的规则结果"));
+await page.waitForFunction(() => document.body.innerText.includes("检查完成"));
 
 await page.goto(`${base}/#trial`, { waitUntil: "networkidle0" });
 const template = new URL("../public/templates/qa-log-template.csv", import.meta.url).pathname;
@@ -83,8 +84,7 @@ await page.click("#trial-form button[type=submit]");
 await page.waitForSelector("[data-ready='report']");
 const trialText = await page.evaluate(() => document.body.innerText);
 if (!trialText.includes("与参考矛盾的事实")) errors.push("trial did not compute a contradiction");
-if (!trialText.includes("T01")) errors.push("trial missing row id");
-if (trialText.includes("虚构示例的规则结果")) errors.push("trial labeled as the built-in sample report");
+if (trialText.includes("范围：虚构示例")) errors.push("trial labeled as the built-in sample");
 
 await page.$eval("#purpose", (el) => {
   el.value = "请做性能压测并出证书";
@@ -100,22 +100,34 @@ if (errors.length) {
   process.exit(1);
 }
 
-async function shot(name, hash, width) {
+async function shot(name, hash, width, selector) {
   await page.setViewport({ width, height: 900, deviceScaleFactor: 1 });
-  await page.goto(`${base}/${hash}`, { waitUntil: "networkidle0" });
+  await page.goto(`${base}/?shot=${encodeURIComponent(name)}${hash}`, { waitUntil: "networkidle0" });
   await page.waitForSelector("[data-ready]");
   await page.addStyleTag({ content: ".site-header{position:static !important}" });
+  if (selector) await page.waitForSelector(selector);
+  const box = await page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    const top = el.getBoundingClientRect().top + window.scrollY;
+    return { y: Math.max(0, Math.floor(top)), height: Math.ceil(el.offsetHeight) };
+  }, selector || "body");
   const extra = await overflow();
   if (extra > 1) throw new Error(`${name} overflow ${extra}`);
-  await page.screenshot({ path: `${out}/${name}.png`, fullPage: true });
+  await page.screenshot({
+    path: `${out}/${name}.png`,
+    clip: { x: 0, y: box.y, width, height: Math.max(box.height, 240) },
+    captureBeyondViewport: true,
+  });
 }
 
-await shot("homepage-1280", "#top", 1280);
-await shot("homepage-375", "#top", 375);
-await shot("report-1280", "#sample", 1280);
-await shot("report-375", "#sample", 375);
-await shot("sop-1280", "#sop", 1280);
-await shot("sop-375", "#sop", 375);
+await shot("hero-1280", "#hero", 1280, "#hero");
+await shot("hero-375", "#hero", 375, "#hero");
+await shot("walkthrough-1280", "#walk", 1280, "#walk");
+await shot("walkthrough-375", "#walk", 375, "#walk");
+await shot("results-1280", "#sample", 1280, "#results");
+await shot("results-375", "#sample", 375, "#results");
+await shot("finding-1280", "#case", 1280, "[data-record='R25']");
+await shot("finding-375", "#case", 375, "[data-record='R25']");
 
 await browser.close();
 console.log("captured");

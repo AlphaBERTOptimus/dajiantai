@@ -17,3 +17,5 @@ export const DEFAULT_REFUSAL_KEYWORDS = [
 ];
 
 export const DEFAULT_PASS_SCORE = 80;
+
+export const RULE_VERSION = "qa-check-1";

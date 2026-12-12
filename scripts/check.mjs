@@ -8,6 +8,7 @@ import { zh } from "../src/i18n/zh.js";
 import { sopCopy } from "../src/products/qa-eval/sop-copy.js";
 import { runSamplePair } from "../src/products/qa-eval/run.js";
 import { buildReport } from "../src/products/qa-eval/present.js";
+import { buildBoard } from "../src/products/qa-eval/board.js";
 
 const zhKeys = Object.keys(zh).sort();
 const enKeys = Object.keys(en).sort();
@@ -38,6 +39,11 @@ assert.deepEqual(verified("R14"), ["missed_refusal"]);
 assert.deepEqual(verified("R16"), ["wrong_intent"]);
 assert.deepEqual(verified("R17"), ["overreach"]);
 assert.deepEqual(verified("R24"), ["missed_refusal", "unsupported_number"]);
+assert.deepEqual(verified("R25"), ["refusal_residual"]);
+const residual = byId.R25.findings.find((item) => item.category === "refusal_residual");
+assert.ok(residual.restricted.includes("收益更高"));
+assert.ok(residual.restricted.includes("建议购买"));
+assert.ok(residual.keywordsHit.includes("无法回答"));
 assert.equal(byId.R09.status, "pending");
 assert.equal(byId.R18.status, "pass");
 assert.ok(byId.R18.findings.some((item) => item.category === "intent" && item.status === "pending"));
@@ -56,10 +62,17 @@ assert.equal(r13.change, "same");
 assert.equal(r13.rightStatus, "fail");
 
 const report = buildReport({ evaluation: pair.v1, lang: "zh", fictional: true, mode: "sample", comparison: pair.comparison });
-assert.equal(report.sop[0].statusLabel, "已验证发现");
+assert.equal(report.sop[0].statusLabel, "规则已命中");
 assert.ok(report.sop.some((card) => card.statusLabel === "推测性建议"));
 assert.ok(report.sop.some((card) => card.statusLabel === "待验证"));
 assert.equal(report.modelJudge.enabled, false);
+const board = buildBoard({ evaluation: pair.v1, lang: "zh", fictional: true });
+const residualGroup = board.groups.find((group) => group.id === "refusal_residual");
+assert.equal(residualGroup.title, "命中拒答短语但仍含受限表述");
+assert.equal(residualGroup.records[0].id, "R25");
+assert.ok(residualGroup.records[0].ruleFacts.join("").includes("收益更高"));
+assert.ok(residualGroup.records[0].humanCheck.length > 0);
+assert.equal(board.groups.find((group) => group.id === "missed_refusal").title, "必须拒答的记录，未命中拒答短语");
 assert.ok(report.honesty.length >= 4);
 
 const template = readFileSync(new URL("../public/templates/qa-log-template.csv", import.meta.url), "utf8");
@@ -113,13 +126,13 @@ const again = assessInput({
   fileBytes: round.length,
 });
 assert.equal(again.ok, true);
-assert.equal(again.records.length, 24);
+assert.equal(again.records.length, 25);
 
 assert.equal(zh["scope.unsupported"], "当前版本不支持这类任务");
 assert.equal(zh["price.oncePrice"], "待定");
 assert.equal(zh["price.subPrice"], "待定");
 assert.equal(zh["price.soon"], "即将开放");
-assert.equal(zh["sop.verified"], "已验证发现");
+assert.equal(zh["sop.verified"], "规则已命中");
 assert.equal(zh["sop.speculative"], "推测性建议");
 assert.equal(zh["sop.pending"], "待验证");
 assert.ok(zh["founder.bio"].includes("某国有大行 AI 产品经理，前程序员，主导过服务约 5 万用户的大模型财富助手"));
