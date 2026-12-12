@@ -245,6 +245,7 @@ export function renderWorkspace(main, ctx, view) {
     h("div", { class: "btn-row" }, [
       h("a", { class: "btn btn-line", href: "/templates/qa-log-template.csv", download: "qa-log-template.csv", text: t("work.downloadCsv") }),
       h("a", { class: "btn btn-line", href: "/templates/qa-log-template.jsonl", download: "qa-log-template.jsonl", text: t("work.downloadJsonl") }),
+      h("a", { class: "btn btn-line", href: "/templates/qa-log-tools-template.jsonl", download: "qa-log-tools-template.jsonl", text: t("work.downloadTools") }),
     ]),
     h("p", { class: "help", text: t("work.templateNote") }),
     h("p", { class: "help", text: t("work.columns") }),

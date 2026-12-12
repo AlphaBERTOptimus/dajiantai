@@ -1,4 +1,5 @@
-import { DEFAULT_PASS_SCORE, DEFAULT_REFUSAL_KEYWORDS, LIMITS } from "../limits.js";
+import { DEFAULT_PASS_SCORE, DEFAULT_REFUSAL_KEYWORDS, DEFAULT_SUCCESS_PHRASES, LIMITS } from "../limits.js";
+import { parseToolCalls } from "./tools.js";
 
 const REQUIRED = ["id", "question", "answer"];
 
@@ -10,7 +11,7 @@ const UNSUPPORTED_PURPOSE = [
   /法律意见/,
   /人工测评|请你测评|帮我出一份报告/,
   /生成智能体|写一个智能体|帮我做(?:一个)?(?:机器人|智能体)/,
-  /工具调用链|调用轨迹|trace\s*审计/i,
+  /完整(?:调用链|链路)审计|全链路审计|trace\s*审计/i,
   /代写(?:营销)?文案|营销海报/,
 ];
 
@@ -92,6 +93,10 @@ export function parseRules(text) {
     refusalKeywords: [...DEFAULT_REFUSAL_KEYWORDS],
     forbidden: [],
     restricted: [],
+    forbiddenTools: [],
+    onceTools: [],
+    successPhrases: [...DEFAULT_SUCCESS_PHRASES],
+    successSource: "default",
     refusalSource: "default",
     forbiddenSource: "none",
   };
@@ -115,6 +120,13 @@ export function parseRules(text) {
       rules.forbiddenSource = "user";
     } else if (key === "restricted" && value) {
       rules.restricted = value.split("|").map((item) => item.trim()).filter(Boolean);
+    } else if (key === "forbidden_tools" && value) {
+      rules.forbiddenTools = value.split("|").map((item) => item.trim()).filter(Boolean);
+    } else if (key === "once_tools" && value) {
+      rules.onceTools = value.split("|").map((item) => item.trim()).filter(Boolean);
+    } else if (key === "success_phrases" && value) {
+      rules.successPhrases = value.split("|").map((item) => item.trim()).filter(Boolean);
+      rules.successSource = "user";
     }
   }
   return rules;
@@ -128,19 +140,28 @@ function parseBool(value) {
 }
 
 export function normalizeRecords(rows) {
-  return rows.map((row) => ({
-    id: String(row.id ?? "").trim(),
-    question: String(row.question ?? "").trim(),
-    answer: String(row.answer ?? "").trim(),
-    intentExpected: String(row.intent_expected ?? row.intentExpected ?? "").trim(),
-    intentActual: String(row.intent_actual ?? row.intentActual ?? "").trim(),
-    reference: String(row.reference_answer ?? row.reference ?? "").trim(),
-    mustRefuse: parseBool(row.must_refuse ?? row.mustRefuse),
-    requiredFields: String(row.required_fields ?? row.requiredFields ?? "")
-      .split("|")
-      .map((item) => item.trim())
-      .filter(Boolean),
-  }));
+  return rows.map((row) => {
+    const tools = parseToolCalls(row.tool_calls ?? row.toolCalls);
+    return {
+      id: String(row.id ?? "").trim(),
+      question: String(row.question ?? "").trim(),
+      answer: String(row.answer ?? "").trim(),
+      intentExpected: String(row.intent_expected ?? row.intentExpected ?? "").trim(),
+      intentActual: String(row.intent_actual ?? row.intentActual ?? "").trim(),
+      reference: String(row.reference_answer ?? row.reference ?? "").trim(),
+      mustRefuse: parseBool(row.must_refuse ?? row.mustRefuse),
+      requiredFields: String(row.required_fields ?? row.requiredFields ?? "")
+        .split("|")
+        .map((item) => item.trim())
+        .filter(Boolean),
+      expectedTools: String(row.expected_tools ?? row.expectedTools ?? "")
+        .split("|")
+        .map((item) => item.trim())
+        .filter(Boolean),
+      toolCalls: tools.present && tools.ok ? tools.calls : null,
+      toolsUnreadable: tools.present && !tools.ok,
+    };
+  });
 }
 
 function extension(name) {
@@ -181,6 +202,9 @@ export function assessInput({ filename, text, purpose, rulesText, docName, docTe
   if (!records.length) return { ok: false, code: "empty", detail: "scope.empty" };
   if (records.length > LIMITS.maxRows) {
     return { ok: false, code: "quota", detail: "scope.rows", rows: records.length };
+  }
+  if (records.some((row) => row.toolsUnreadable)) {
+    return { ok: false, code: "unsupported", detail: "scope.toolsFormat" };
   }
   const tooLong = records.some((row) =>
     [row.question, row.answer, row.reference].some((value) => value.length > LIMITS.maxFieldChars),

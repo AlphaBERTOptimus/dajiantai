@@ -1,11 +1,36 @@
+import { CONTACT, mailtoHref } from "../brand.js";
 import { h } from "../ui/dom.js";
 import { renderPricing, renderSampleCard } from "../ui/kit.js";
 import { buildBoard } from "../products/qa-eval/board.js";
 import { pricingTiers, translate } from "../products/qa-eval/present.js";
 import { pageHref } from "../routes.js";
 
+function pilotSection(t) {
+  if (!CONTACT.email && !CONTACT.wechatQr) return null;
+  const href = mailtoHref(t("pilot.mailSubject"), t("pilot.mailBody"));
+  return h("section", { class: "section", id: "pilot" }, [
+    h("div", { class: "wrap" }, [
+      h("h2", { text: t("pilot.title") }),
+      h("p", { class: "lede", text: t("pilot.lede") }),
+      h("h3", { text: t("pilot.prepTitle") }),
+      h("ol", { class: "pilot-prep" }, [t("pilot.prep1"), t("pilot.prep2"), t("pilot.prep3")].map((item) => h("li", { text: item }))),
+      h("p", { text: t("pilot.privacy") }),
+      h("div", { class: "btn-row" }, [
+        href ? h("a", { class: "btn btn-gold", href, text: t("pilot.email") }) : null,
+        CONTACT.wechatQr
+          ? h("figure", { class: "pilot-qr" }, [
+              h("img", { src: CONTACT.wechatQr, alt: t("pilot.wechatAlt"), width: "160", height: "160" }),
+              h("figcaption", { text: t("pilot.wechat") }),
+            ])
+          : null,
+      ]),
+    ]),
+  ]);
+}
+
 export function renderHome(main, ctx) {
   const t = translate(ctx.lang);
+  const pilot = pilotSection(t);
   const priceHost = h("div");
   renderPricing(
     priceHost,
@@ -108,6 +133,7 @@ export function renderHome(main, ctx) {
         h("p", { id: "pay-live", class: "live", role: "status", text: t("price.notOpen") }),
       ]),
     ]),
+    ...(pilot ? [pilot] : []),
     h("section", { class: "section", id: "bounds" }, [
       h("div", { class: "wrap" }, [
         h("p", { class: "kicker", text: "04" }),

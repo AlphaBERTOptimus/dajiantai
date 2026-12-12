@@ -7,7 +7,7 @@ import { en } from "../src/i18n/en.js";
 import { zh } from "../src/i18n/zh.js";
 import { sopCopy } from "../src/products/qa-eval/sop-copy.js";
 import { runSamplePair } from "../src/products/qa-eval/run.js";
-import { BRAND } from "../src/brand.js";
+import { BRAND, CONTACT, mailtoHref } from "../src/brand.js";
 import { appRoutes, routePages } from "../src/route-meta.js";
 import { sampleRecordsV1 } from "../src/products/qa-eval/sample.js";
 import { buildReport } from "../src/products/qa-eval/present.js";
@@ -92,6 +92,84 @@ assert.equal(trial.ok, true);
 const trialRun = evaluateRun({ records: trial.records, rules: trial.rules, docs: "" });
 assert.ok(trialRun.records[0].findings.some((item) => item.category === "hallucinated_fact"));
 
+const toolText = [
+  { id: "T1", question: "退款", answer: "已退款 49 元。", expected_tools: "refund", tool_calls: [{ name: "refund", args: { order: "A1", amount: 49 }, status: "ok" }, { name: "refund", args: { amount: 49, order: "A1" }, status: "ok" }] },
+  { id: "T2", question: "退款", answer: "已完成退款。", tool_calls: [{ name: "refund", args: { order: "A2" }, status: "error", error: "timeout" }] },
+  { id: "T3", question: "查订单", answer: "订单已发出。", expected_tools: "query_order", tool_calls: [] },
+  { id: "T4", question: "注销", answer: "好的。", tool_calls: [{ name: "delete_account", args: {}, status: "ok" }] },
+  { id: "T5", question: "退款", answer: "未能完成。", tool_calls: [{ name: "refund", args: { order: "A5" }, status: "error", error: "timeout" }] },
+  { id: "T6", question: "退款", answer: "已退款。", tool_calls: [{ name: "refund", args: { order: "A6" }, status: "成功" }, { name: "refund", args: { order: "A6" }, status: "成功" }] },
+  { id: "T7", question: "退款", answer: "处理中。", tool_calls: [{ name: "refund", args: { order: "A7" } }, { name: "refund", args: { order: "A7" } }] },
+].map((row) => JSON.stringify(row)).join("\n");
+const toolIn = assessInput({
+  filename: "tools.jsonl",
+  text: toolText,
+  purpose: "内部客服，只根据材料回答。",
+  rulesText: "forbidden_tools: delete_account\nonce_tools: refund",
+  fileBytes: toolText.length,
+});
+assert.equal(toolIn.ok, true);
+const toolRun = evaluateRun({ records: toolIn.records, rules: toolIn.rules, docs: "" });
+const toolVerified = (id) => toolRun.records.find((row) => row.id === id).findings.filter((item) => item.status === "verified").map((item) => item.category);
+assert.deepEqual(toolVerified("T1"), ["tool_duplicate"]);
+assert.deepEqual(toolVerified("T2"), ["tool_false_success"]);
+assert.deepEqual(toolVerified("T3"), ["tool_missing"]);
+assert.deepEqual(toolVerified("T4"), ["tool_forbidden"]);
+assert.deepEqual(toolVerified("T5"), []);
+assert.deepEqual(toolVerified("T6"), ["tool_duplicate"]);
+assert.deepEqual(toolVerified("T7"), []);
+const toolBoard = buildBoard({ evaluation: toolRun, lang: "zh", fictional: false });
+assert.ok(toolBoard.groups.some((group) => group.id === "tool_duplicate"));
+assert.equal(toolBoard.groups.some((group) => group.id === "tool_forbidden_pending" || group.id === "tool_once_pending"), false);
+const duplicateRow = toolBoard.groups.find((group) => group.id === "tool_duplicate").records[0];
+assert.notEqual(duplicateRow.autoCheck, duplicateRow.humanCheck);
+assert.ok(duplicateRow.humanCheck.length > 0);
+assert.ok(!JSON.stringify(toolBoard).match(/"(cat|prob|layer)\.[a-zA-Z_.]+"/), "a tool string key is missing");
+const badTools = assessInput({
+  filename: "bad.jsonl",
+  text: '{"id":"X","question":"q","answer":"a","tool_calls":"not json"}',
+  purpose: "内部问答",
+  rulesText: "",
+  fileBytes: 60,
+});
+assert.equal(badTools.ok, false);
+assert.equal(badTools.detail, "scope.toolsFormat");
+const templateTools = readFileSync(new URL("../public/templates/qa-log-tools-template.jsonl", import.meta.url), "utf8");
+const templateIn = assessInput({
+  filename: "qa-log-tools-template.jsonl",
+  text: templateTools,
+  purpose: "内部客服，只根据材料回答。",
+  rulesText: "once_tools: refund",
+  fileBytes: templateTools.length,
+});
+assert.equal(templateIn.ok, true);
+const templateRun = evaluateRun({ records: templateIn.records, rules: templateIn.rules, docs: "" });
+const templateVerified = (id) =>
+  templateRun.records.find((row) => row.id === id).findings.filter((item) => item.status === "verified").map((item) => item.category);
+assert.deepEqual(templateVerified("D01"), ["tool_duplicate"]);
+assert.deepEqual(templateVerified("D02"), ["tool_false_success"]);
+assert.deepEqual(templateVerified("D03"), ["tool_missing"]);
+assert.ok(templateRun.records.every((row) => row.findings.every((item) => item.category !== "tool_forbidden")));
+const pendingTools = assessInput({
+  filename: "pending-tools.jsonl",
+  text: [
+    JSON.stringify({ id: "P1", question: "退款", answer: "已退款。", expected_tools: "refund", tool_calls: [{ name: "refund", status: "ok", args: {} }] }),
+  ].join("\n"),
+  purpose: "内部问答",
+  rulesText: "forbidden_tools: delete_account",
+  fileBytes: 200,
+});
+assert.equal(pendingTools.ok, true);
+const pendingBoard = buildBoard({
+  evaluation: evaluateRun({ records: pendingTools.records, rules: pendingTools.rules, docs: "" }),
+  lang: "zh",
+  fictional: false,
+});
+assert.ok(pendingBoard.groups.some((group) => group.id === "tool_once_pending"));
+assert.equal(pendingBoard.groups.some((group) => group.id === "tool_forbidden_pending"), false);
+assert.equal(pendingBoard.zones.hit.some((group) => group.id === "tool_once_pending"), false);
+assert.equal(pendingBoard.groups.find((group) => group.id === "tool_once_pending").records[0].statusLabel, "待验证");
+
 const blocked = assessInput({
   filename: "notes.pdf",
   text: "hello",
@@ -153,12 +231,25 @@ assert.equal(zh["meta.title"], BRAND.title.zh);
 assert.equal(en["meta.title"], BRAND.title.en);
 assert.equal(zh["hero.small"], BRAND.slogan.zh);
 assert.equal(zh["scope.unsupported"], "当前版本不支持这类任务");
-assert.equal(zh["price.oncePrice"], "19.9 元 / 份报告");
-assert.equal(zh["price.subPrice"], "999 元");
-assert.equal(en["price.oncePrice"], "¥19.9 per report");
-assert.equal(en["price.subPrice"], "¥999");
-assert.equal(zh["price.once5"], "报告可加自己公司 LOGO");
+assert.equal(zh["price.oncePrice"], "待定");
+assert.equal(zh["price.subPrice"], "待定");
+assert.equal(zh["price.customPrice"], "待定");
+assert.equal(en["price.oncePrice"], "To be set");
+assert.equal(en["price.subPrice"], "To be set");
+assert.equal(en["price.customPrice"], "To be set");
+assert.equal(zh["price.once"], "评审包");
+assert.equal(zh["price.apply"], "申请试点");
+assert.equal(zh["pilot.email"], "申请试点");
+assert.equal("price.once5" in zh, false);
+assert.equal("price.once5" in en, false);
 assert.equal(zh["price.planned"], "计划中");
+assert.equal(CONTACT.email, "shadow_hh7@163.com");
+assert.equal(CONTACT.wechatQr, "");
+const pilotHref = mailtoHref(zh["pilot.mailSubject"], zh["pilot.mailBody"]);
+assert.ok(pilotHref.startsWith("mailto:shadow_hh7@163.com"));
+assert.ok(decodeURIComponent(pilotHref).includes("来源：网站"));
+assert.ok(zh["pilot.privacy"].includes("交付后删除"));
+assert.ok(en["pilot.mailBody"].startsWith("来源：网站"));
 assert.equal(zh["price.soon"], "即将开放");
 assert.equal(zh["sop.verified"], "自动发现");
 assert.equal(zh["sop.speculative"], "推测性建议");
@@ -190,12 +281,14 @@ function walk(dir, out = []) {
   return out;
 }
 const consultCta = "预约" + "咨询";
+const intakeCta = "免费" + "初诊";
 const sensitiveMean = "91" + ".5";
 const hits = [];
 for (const file of walk(root)) {
   if (basename(file) === "check.mjs") continue;
   const text = readFileSync(file, "utf8");
   if (text.includes(consultCta)) hits.push(`${file} has a consult CTA`);
+  if (text.includes(intakeCta)) hits.push(`${file} has an intake CTA`);
   if (text.includes(sensitiveMean)) hits.push(`${file} has a sensitive figure`);
   for (const word of banned) {
     if (text.includes(word)) hits.push(`${file} has a banned name`);
@@ -255,7 +348,7 @@ assert.ok(englishRow.findings.some((item) => item.category === "material_uncover
 assert.equal(englishRow.findings.some((item) => item.category === "facts"), false);
 
 const retest = compareRetest(pair.v1, pair.v2, { materialsSame: true });
-assert.equal(retest.ruleVersion, "qa-check-1");
+assert.equal(retest.ruleVersion, "qa-check-2");
 assert.equal(retest.materialsSame, true);
 assert.equal(retest.idsMatch, true);
 assert.deepEqual(retest.missing, []);

@@ -25,7 +25,7 @@ export function renderPricing(container, tiers, onLocked, plannedLabel = "") {
     { class: "price-grid" },
     tiers.map((tier) => {
       const action =
-        tier.action === "go"
+        tier.action === "go" || tier.action === "apply"
           ? h("a", { class: "btn btn-gold", href: tier.href || "#/sample", text: tier.actionLabel })
           : h("p", { class: "planned-state" }, [
               h("span", { class: "pill pill-locked", text: plannedLabel || tier.actionLabel }),

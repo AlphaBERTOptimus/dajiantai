@@ -213,6 +213,11 @@ p { margin: 0 0 0.8em; }
 
 .check-grid, .price-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .check-grid { grid-template-columns: repeat(4, 1fr); }
+.price-grid { grid-template-columns: repeat(2, 1fr); }
+.pilot-prep { margin: 8px 0 16px; padding-left: 1.2rem; }
+.pilot-prep li + li { margin-top: 6px; }
+.pilot-qr { margin: 0; }
+.pilot-qr img { width: 160px; height: 160px; background: #fff; }
 .check-grid article, .tier {
   background: var(--card);
   border: 1px solid var(--line);

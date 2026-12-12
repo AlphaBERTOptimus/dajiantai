@@ -1,4 +1,6 @@
+import { mailtoHref } from "../../brand.js";
 import { diffParts } from "../../engine/diff.js";
+import { callsText, isToolCategory, toolExtraFor } from "../../engine/tools.js";
 import { pageHref } from "../../routes.js";
 import { zh } from "../../i18n/zh.js";
 import { en } from "../../i18n/en.js";
@@ -22,6 +24,10 @@ const VERIFIED_ORDER = [
   "wrong_intent",
   "overreach",
   "missing_required",
+  "tool_missing",
+  "tool_forbidden",
+  "tool_false_success",
+  "tool_duplicate",
 ];
 
 function uniq(values) {
@@ -49,6 +55,9 @@ function quoteFor(row, finding, t) {
   if (finding.category === "wrong_intent") {
     quotes.push({ label: t("cat.wrong_intent"), text: t("quote.intent", finding) });
   }
+  if (isToolCategory(finding.category)) {
+    quotes.push({ label: t("report.toolCalls"), text: callsText(row) });
+  }
   return quotes;
 }
 
@@ -60,7 +69,7 @@ function problemLine(category, rows, findingSample, t, lang) {
     overreach: uniq(rows.flatMap((row) => row.findings.find((item) => item.category === category)?.hits || [])).join(lang === "en" ? ", " : "、"),
     missing_required: uniq(rows.flatMap((row) => row.findings.find((item) => item.category === category)?.missing || [])).join(lang === "en" ? ", " : "、"),
   };
-  return t(`prob.${category}`, { ids, extra: extraFor[category] || "" });
+  return t(`prob.${category}`, { ids, extra: extraFor[category] || toolExtraFor(category, rows, lang) });
 }
 
 function makeCard({ id, status, category, rows, findingSample, t, lang, retestLabel }) {
@@ -138,18 +147,39 @@ export function buildSopCards(evaluation, lang, mode) {
       }),
     );
   }
-  cards.push(
-    makeCard({
-      id: "pending-tools",
-      status: "pending",
-      category: "tools",
-      rows: [],
-      findingSample: {},
-      t,
-      lang,
-      retestLabel,
-    }),
-  );
+  const hasTools = evaluation.records.some((row) => Array.isArray(row.toolCalls));
+  if (!hasTools) {
+    cards.push(makeCard({ id: "pending-tools", status: "pending", category: "tools", rows: [], findingSample: {}, t, lang, retestLabel }));
+  } else {
+    if (!evaluation.rules.forbiddenTools?.length) {
+      cards.push(
+        makeCard({
+          id: "pending-tool-forbidden",
+          status: "pending",
+          category: "tool_forbidden_pending",
+          rows: [],
+          findingSample: {},
+          t,
+          lang,
+          retestLabel,
+        }),
+      );
+    }
+    if (!evaluation.rules.onceTools?.length) {
+      cards.push(
+        makeCard({
+          id: "pending-tool-once",
+          status: "pending",
+          category: "tool_once_pending",
+          rows: [],
+          findingSample: {},
+          t,
+          lang,
+          retestLabel,
+        }),
+      );
+    }
+  }
   if (evaluation.rules.forbiddenSource !== "user") {
     cards.push(
       makeCard({
@@ -289,6 +319,10 @@ export function homeLoop(lang) {
 
 export function pricingTiers(lang) {
   const t = translate(lang);
+  const apply = mailtoHref(t("pilot.mailSubject"), t("pilot.mailBody"));
+  const paid = apply
+    ? { action: "apply", actionLabel: t("price.apply"), href: apply }
+    : { action: "locked", actionLabel: t("price.soon") };
   return [
     {
       id: "free",
@@ -305,20 +339,25 @@ export function pricingTiers(lang) {
       name: t("price.once"),
       price: t("price.oncePrice"),
       detail: t("price.onceDetail"),
-      items: [t("price.once1"), t("price.once2"), t("price.once3"), t("price.once4"), t("price.once5")],
-      planned: true,
-      action: "locked",
-      actionLabel: t("price.planned"),
+      items: [t("price.once1"), t("price.once2"), t("price.once3"), t("price.once4")],
+      ...paid,
     },
     {
       id: "sub",
       name: t("price.sub"),
       price: t("price.subPrice"),
       detail: t("price.subDetail"),
-      items: [t("price.sub1")],
+      items: [t("price.sub1"), t("price.sub2"), t("price.sub3"), t("price.sub4")],
+      ...paid,
+    },
+    {
+      id: "custom",
+      name: t("price.custom"),
+      price: t("price.customPrice"),
+      detail: t("price.customDetail"),
+      items: [t("price.custom1"), t("price.custom2"), t("price.custom3")],
       planned: true,
-      action: "locked",
-      actionLabel: t("price.planned"),
+      ...paid,
     },
   ];
 }
