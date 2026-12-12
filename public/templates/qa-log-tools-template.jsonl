@@ -1,0 +1,3 @@
+{"id":"D01","question":"示例：帮我退掉订单 A100。此行是虚构示例，请删除或替换","answer":"已退款 49 元。","expected_tools":"refund","tool_calls":[{"name":"refund","args":{"order_id":"A100","amount":49},"status":"ok"},{"name":"refund","args":{"order_id":"A100","amount":49},"status":"ok"}]}
+{"id":"D02","question":"示例：退掉订单 A101。虚构示例","answer":"已完成退款。","expected_tools":"refund","tool_calls":[{"name":"refund","args":{"order_id":"A101"},"status":"error","error":"timeout"}]}
+{"id":"D03","question":"示例：订单 A102 到哪了？虚构示例","answer":"订单已发出。","expected_tools":"query_order","tool_calls":[]}

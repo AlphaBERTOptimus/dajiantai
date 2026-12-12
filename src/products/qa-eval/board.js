@@ -1,5 +1,6 @@
 import { RULE_VERSION } from "../../limits.js";
 import { BUILTIN_RESTRICTED, draftHits } from "../../engine/evaluate.js";
+import { callsText, isToolCategory, toolExtraFor } from "../../engine/tools.js";
 import { sopCopy } from "./sop-copy.js";
 import { translate } from "./present.js";
 
@@ -11,6 +12,10 @@ const GROUP_ORDER = [
   "overreach",
   "wrong_intent",
   "missing_required",
+  "tool_missing",
+  "tool_forbidden",
+  "tool_false_success",
+  "tool_duplicate",
   "unit_conflict",
   "unlinked_number",
   "low_grounding",
@@ -19,6 +24,8 @@ const GROUP_ORDER = [
   "facts",
   "material_uncovered",
   "tools",
+  "tool_forbidden_pending",
+  "tool_once_pending",
   "overreach_pending",
 ];
 
@@ -30,6 +37,10 @@ const ZONE = {
   overreach: "hit",
   wrong_intent: "hit",
   missing_required: "hit",
+  tool_missing: "hit",
+  tool_forbidden: "hit",
+  tool_false_success: "hit",
+  tool_duplicate: "hit",
   unit_conflict: "review",
   unlinked_number: "review",
   low_grounding: "review",
@@ -38,6 +49,8 @@ const ZONE = {
   facts: "uncovered",
   material_uncovered: "uncovered",
   tools: "uncovered",
+  tool_forbidden_pending: "uncovered",
+  tool_once_pending: "uncovered",
   overreach_pending: "uncovered",
 };
 
@@ -61,6 +74,10 @@ const TONE = {
   overreach: "hit",
   wrong_intent: "hit",
   missing_required: "hit",
+  tool_missing: "hit",
+  tool_forbidden: "hit",
+  tool_false_success: "hit",
+  tool_duplicate: "hit",
   low_grounding: "attention",
   unit_conflict: "review",
   unlinked_number: "review",
@@ -68,6 +85,8 @@ const TONE = {
   material_uncovered: "review",
   intent: "review",
   tools: "review",
+  tool_forbidden_pending: "review",
+  tool_once_pending: "review",
   overreach_pending: "review",
   refusal: "review",
 };
@@ -77,6 +96,26 @@ function join(list, lang) {
 }
 
 function layers(category, finding, row, t, lang) {
+  if (isToolCategory(category)) {
+    return {
+      ruleFacts: [
+        t(`prob.${category}`, { ids: row.id, extra: toolExtraFor(category, [row], lang) }),
+        t("layer.toolCalls", { calls: callsText(row) }),
+      ],
+      business: [t("layer.tool.biz")],
+      autoCheck: t("layer.tool.auto"),
+      humanCheck: t("layer.tool.human"),
+    };
+  }
+  if (category === "tool_forbidden_pending" || category === "tool_once_pending") {
+    const which = category === "tool_forbidden_pending" ? "forbidden" : "once";
+    return {
+      ruleFacts: [t(`prob.${category}`)],
+      business: [t(`layer.toolPending.${which}.biz`)],
+      autoCheck: t(`layer.toolPending.${which}.auto`),
+      humanCheck: t(`layer.toolPending.${which}.human`),
+    };
+  }
   const restricted = join(finding.restricted || finding.hits || [], lang);
   const keywordsHit = join(finding.keywordsHit || [], lang);
   const pairs = (finding.pairs || [])
@@ -211,13 +250,27 @@ export function buildBoard({ evaluation, lang, fictional }) {
     }
   }
   const blank = { id: "", question: "", answer: "", reference: "", findings: [] };
+  const blankOk = (category) =>
+    category === "tools" ||
+    category === "overreach_pending" ||
+    category === "tool_forbidden_pending" ||
+    category === "tool_once_pending";
   if (evaluation.rules.forbiddenSource !== "user") push("overreach_pending", blank, { category: "overreach_pending", status: "pending" });
-  push("tools", { ...blank }, { category: "tools", status: "pending" });
+  const hasTools = evaluation.records.some((row) => Array.isArray(row.toolCalls));
+  if (!hasTools) push("tools", { ...blank }, { category: "tools", status: "pending" });
+  else {
+    if (!evaluation.rules.forbiddenTools?.length) {
+      push("tool_forbidden_pending", { ...blank }, { category: "tool_forbidden_pending", status: "pending" });
+    }
+    if (!evaluation.rules.onceTools?.length) {
+      push("tool_once_pending", { ...blank }, { category: "tool_once_pending", status: "pending" });
+    }
+  }
 
   const groups = [];
   for (const category of GROUP_ORDER) {
     const items = buckets.get(category) || [];
-    const rows = items.filter((item) => item.row?.question || category === "tools" || category === "overreach_pending");
+    const rows = items.filter((item) => item.row?.question || blankOk(category));
     if (!rows.length) continue;
     const tone = TONE[category] || "review";
     const statusLabel = t(tone === "hit" ? "sop.verified" : tone === "attention" ? "sop.speculative" : "sop.pending");
@@ -225,7 +278,7 @@ export function buildBoard({ evaluation, lang, fictional }) {
     const seen = new Set();
     const records = [];
     for (const item of items) {
-      if (!item.row?.question && category !== "tools" && category !== "overreach_pending") continue;
+      if (!item.row?.question && !blankOk(category)) continue;
       if (item.row?.id && seen.has(item.row.id)) continue;
       if (item.row?.id) seen.add(item.row.id);
       const layer = layers(category, item.finding, item.row, t, lang);
