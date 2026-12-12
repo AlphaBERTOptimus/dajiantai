@@ -3,6 +3,7 @@ import { runSamplePair } from "./products/qa-eval/run.js";
 import { translate } from "./products/qa-eval/present.js";
 import { renderHome } from "./pages/home.js";
 import { renderWorkspace } from "./pages/workspace.js";
+import { metaForLocation } from "./route-meta.js";
 import { pageHref, parseRoute, switchLangPath } from "./routes.js";
 import { h } from "./ui/dom.js";
 
@@ -25,21 +26,53 @@ function currentRoute() {
   return parseRoute(location.pathname, location.hash);
 }
 
+function setMeta(attr, key, content) {
+  let node = document.querySelector(`meta[${attr}="${key}"]`);
+  if (!node) {
+    node = document.createElement("meta");
+    node.setAttribute(attr, key);
+    document.head.append(node);
+  }
+  node.setAttribute("content", content);
+}
+
+function setAlternate(hreflang, href) {
+  let node = document.querySelector(`link[rel="alternate"][hreflang="${hreflang}"]`);
+  if (!node) {
+    node = document.createElement("link");
+    node.rel = "alternate";
+    node.hreflang = hreflang;
+    document.head.append(node);
+  }
+  node.setAttribute("href", href);
+}
+
+function applyRouteHead(pathname, hash) {
+  const meta = metaForLocation(pathname, hash);
+  document.title = meta.title;
+  document.documentElement.lang = meta.htmlLang;
+  setMeta("name", "description", meta.description);
+  setMeta("property", "og:title", meta.title);
+  setMeta("property", "og:site_name", meta.siteName);
+  setMeta("property", "og:description", meta.description);
+  setMeta("property", "og:url", meta.canonical);
+  setMeta("property", "og:locale", meta.ogLocale);
+  setMeta("property", "og:locale:alternate", meta.ogLocaleAlternate);
+  let canonical = document.querySelector('link[rel="canonical"]');
+  if (!canonical) {
+    canonical = document.createElement("link");
+    canonical.rel = "canonical";
+    document.head.append(canonical);
+  }
+  canonical.setAttribute("href", meta.canonical);
+  for (const [hreflang, href] of Object.entries(meta.alternates)) setAlternate(hreflang, href);
+}
+
 function render() {
   const route = currentRoute();
   state.lang = route.lang;
   const t = translate(state.lang);
-  document.title = t("meta.title");
-  document.documentElement.lang = state.lang === "en" ? "en" : "zh-CN";
-  const description = document.querySelector('meta[name="description"]');
-  if (description) description.setAttribute("content", t("meta.description"));
-  for (const selector of ['meta[property="og:title"]', 'meta[property="og:site_name"]']) {
-    const node = document.querySelector(selector);
-    if (!node) continue;
-    node.setAttribute("content", selector.endsWith("title\"]") ? t("meta.title") : BRAND.name[state.lang]);
-  }
-  const ogDescription = document.querySelector('meta[property="og:description"]');
-  if (ogDescription) ogDescription.setAttribute("content", t("meta.description"));
+  applyRouteHead(location.pathname, location.hash);
 
   const nav = h("nav", { id: "site-nav", class: "nav-links" }, [
     h("a", { href: pageHref(state.lang, "sample"), text: t("nav.sample") }),

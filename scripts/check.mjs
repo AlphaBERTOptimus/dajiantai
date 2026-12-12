@@ -8,6 +8,8 @@ import { zh } from "../src/i18n/zh.js";
 import { sopCopy } from "../src/products/qa-eval/sop-copy.js";
 import { runSamplePair } from "../src/products/qa-eval/run.js";
 import { BRAND } from "../src/brand.js";
+import { appRoutes, routePages } from "../src/route-meta.js";
+import { sampleRecordsV1 } from "../src/products/qa-eval/sample.js";
 import { buildReport } from "../src/products/qa-eval/present.js";
 import { buildBoard } from "../src/products/qa-eval/board.js";
 
@@ -128,6 +130,19 @@ const again = assessInput({
 });
 assert.equal(again.ok, true);
 assert.equal(again.records.length, 25);
+
+const routes = appRoutes();
+const routePaths = new Set(routes.map((route) => route.path));
+for (const path of ["/", "/en/", "/sample/", "/trial/", "/sample/R25/", "/en/sample/", "/en/trial/", "/en/sample/R25/"]) {
+  assert.ok(routePaths.has(path), `missing static route ${path}`);
+}
+assert.equal(routePages().length, 3 + sampleRecordsV1.length);
+assert.equal(routes.length, routePages().length * 2);
+for (const record of sampleRecordsV1) {
+  assert.ok(routePaths.has(`/sample/${record.id}/`), record.id);
+  assert.ok(routePaths.has(`/en/sample/${record.id}/`), record.id);
+}
+assert.equal(new Set(routes.map((route) => route.canonical)).size, routes.length);
 
 assert.equal(zh.brand, BRAND.name.zh);
 assert.equal(en.brand, BRAND.name.en);

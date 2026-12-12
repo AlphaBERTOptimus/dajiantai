@@ -1,0 +1,88 @@
+import { BRAND } from "./brand.js";
+import { sampleRecordsV1 } from "./products/qa-eval/sample.js";
+import { pageHref, parseRoute } from "./routes.js";
+
+export const SITE_ORIGIN = "https://dajiantai.onrender.com";
+
+const copy = {
+  zh: {
+    htmlLang: "zh-CN",
+    locale: "zh_CN",
+    homeTitle: BRAND.title.zh,
+    homeDescription: BRAND.description.zh,
+    sampleTitle: `${BRAND.name.zh}｜示例检查`,
+    sampleDescription: "在虚构示例上查看规则检查的证据、修复步骤和复测结果。问答记录不会上传。",
+    recordTitle: (id) => `${BRAND.name.zh}｜示例 ${id}`,
+    recordDescription: (id) => `虚构示例记录 ${id} 的规则检查结果、证据和修复步骤。问答记录不会上传。`,
+    trialTitle: `${BRAND.name.zh}｜本地试跑`,
+    trialDescription: "在浏览器里上传问答记录和业务规则，查看证据、修复步骤和复测结果。文件不会上传。",
+    noscript: `${BRAND.name.zh}需要在浏览器里运行。问答记录不会上传。请启用 JavaScript。`,
+  },
+  en: {
+    htmlLang: "en",
+    locale: "en_US",
+    homeTitle: BRAND.title.en,
+    homeDescription: BRAND.description.en,
+    sampleTitle: `${BRAND.name.en} | Sample check`,
+    sampleDescription: "Rule-check evidence, fix steps, and the retest on the fictional sample. Q&A logs are not uploaded.",
+    recordTitle: (id) => `${BRAND.name.en} | Sample ${id}`,
+    recordDescription: (id) => `Rule-check result, evidence, and fix steps for fictional sample ${id}. Q&A logs are not uploaded.`,
+    trialTitle: `${BRAND.name.en} | Local trial`,
+    trialDescription: "Upload a Q&A log and the business rules in the browser. See the evidence, fix steps, and retest. Files are not uploaded.",
+    noscript: `${BRAND.name.en} runs in the browser. Q&A logs are not uploaded. Enable JavaScript.`,
+  },
+};
+
+export function routePages() {
+  return ["home", "sample", "trial", ...sampleRecordsV1.map((record) => `record:${record.id}`)];
+}
+
+export function routeMeta(lang, page) {
+  const text = copy[lang] || copy.zh;
+  const path = pageHref(lang, page);
+  let title = text.homeTitle;
+  let description = text.homeDescription;
+  if (page === "sample") {
+    title = text.sampleTitle;
+    description = text.sampleDescription;
+  } else if (page === "trial") {
+    title = text.trialTitle;
+    description = text.trialDescription;
+  } else if (page.startsWith("record:")) {
+    const id = page.slice("record:".length);
+    title = text.recordTitle(id);
+    description = text.recordDescription(id);
+  }
+  const zhPath = pageHref("zh", page);
+  const enPath = pageHref("en", page);
+  return {
+    lang,
+    page,
+    path,
+    htmlLang: text.htmlLang,
+    title,
+    description,
+    siteName: BRAND.name[lang] || BRAND.name.zh,
+    canonical: `${SITE_ORIGIN}${path}`,
+    alternates: {
+      "zh-CN": `${SITE_ORIGIN}${zhPath}`,
+      en: `${SITE_ORIGIN}${enPath}`,
+      "x-default": `${SITE_ORIGIN}${zhPath}`,
+    },
+    ogLocale: text.locale,
+    ogLocaleAlternate: lang === "en" ? copy.zh.locale : copy.en.locale,
+    noscript: text.noscript,
+  };
+}
+
+export function appRoutes() {
+  return ["zh", "en"].flatMap((lang) => routePages().map((page) => routeMeta(lang, page)));
+}
+
+export function metaForLocation(pathname, hash = "") {
+  const route = parseRoute(pathname, hash);
+  let page = "home";
+  if (route.view === "trial") page = "trial";
+  else if (route.view === "sample") page = route.focus ? `record:${route.focus}` : "sample";
+  return routeMeta(route.lang, page);
+}

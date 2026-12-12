@@ -1,9 +1,9 @@
 export function pageHref(lang, page) {
   const prefix = lang === "en" ? "/en" : "";
   if (page === "home") return lang === "en" ? "/en/" : "/";
-  if (page === "sample") return `${prefix}/sample`;
-  if (page === "trial") return `${prefix}/trial`;
-  if (page.startsWith("record:")) return `${prefix}/sample/${encodeURIComponent(page.slice(7))}`;
+  if (page === "sample") return `${prefix}/sample/`;
+  if (page === "trial") return `${prefix}/trial/`;
+  if (page.startsWith("record:")) return `${prefix}/sample/${encodeURIComponent(page.slice(7))}/`;
   if (page.startsWith("#")) return `${prefix}/${page}`;
   return `${prefix}${page.startsWith("/") ? page : `/${page}`}`;
 }
@@ -39,6 +39,6 @@ export function switchLangPath(pathname, lang) {
   let path = String(pathname || "/").replace(/^\/en(?=\/|$)/, "") || "/";
   if (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
   if (!path) path = "/";
-  if (lang === "en") return path === "/" ? "/en/" : `/en${path}`;
-  return path;
+  if (lang === "en") return path === "/" ? "/en/" : `/en${path}/`;
+  return path === "/" ? "/" : `${path}/`;
 }
