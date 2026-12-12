@@ -1,0 +1,142 @@
+import { BRAND } from "./brand.js";
+import { runSamplePair } from "./products/qa-eval/run.js";
+import { translate } from "./products/qa-eval/present.js";
+import { renderHome } from "./pages/home.js";
+import { renderWorkspace } from "./pages/workspace.js";
+import { pageHref, parseRoute, switchLangPath } from "./routes.js";
+import { h } from "./ui/dom.js";
+
+function brandIcon() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "brand-icon");
+  svg.setAttribute("viewBox", "0 0 128 128");
+  svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = `<rect width="128" height="128" rx="30" fill="#173B32"/><path d="M37 36H80A10 10 0 0 1 90 46V75A10 10 0 0 1 80 85H60L43 98V85H37A10 10 0 0 1 27 75V46A10 10 0 0 1 37 36Z" stroke="#F5F2E9" stroke-width="4.5" stroke-linejoin="round"/><path d="M42 53H74M42 66H62" stroke="#F5F2E9" stroke-width="4.5" stroke-linecap="round"/><path d="M78 23H102V47" stroke="#C5A568" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return svg;
+}
+
+const sample = runSamplePair();
+const state = {
+  lang: "zh",
+  trial: { a: null, b: null, error: null, purpose: "", rules: "" },
+};
+
+function currentRoute() {
+  return parseRoute(location.pathname, location.hash);
+}
+
+function render() {
+  const route = currentRoute();
+  state.lang = route.lang;
+  const t = translate(state.lang);
+  document.title = t("meta.title");
+  document.documentElement.lang = state.lang === "en" ? "en" : "zh-CN";
+  const description = document.querySelector('meta[name="description"]');
+  if (description) description.setAttribute("content", t("meta.description"));
+  for (const selector of ['meta[property="og:title"]', 'meta[property="og:site_name"]']) {
+    const node = document.querySelector(selector);
+    if (!node) continue;
+    node.setAttribute("content", selector.endsWith("title\"]") ? t("meta.title") : BRAND.name[state.lang]);
+  }
+  const ogDescription = document.querySelector('meta[property="og:description"]');
+  if (ogDescription) ogDescription.setAttribute("content", t("meta.description"));
+
+  const nav = h("nav", { id: "site-nav", class: "nav-links" }, [
+    h("a", { href: pageHref(state.lang, "sample"), text: t("nav.sample") }),
+    h("a", { href: pageHref(state.lang, "trial"), text: t("nav.trial") }),
+    h("a", { href: pageHref(state.lang, "#method"), text: t("nav.method") }),
+    h("a", { href: pageHref(state.lang, "#pricing"), text: t("nav.pricing") }),
+    h("a", { href: pageHref(state.lang, "#bounds"), text: t("nav.bounds") }),
+  ]);
+  const menuButton = h("button", {
+    class: "nav-toggle",
+    type: "button",
+    "aria-expanded": "false",
+    "aria-controls": "site-nav",
+    "aria-label": t("nav.menuOpen"),
+  });
+  menuButton.append(h("span", { class: "nav-toggle-bars", "aria-hidden": "true" }));
+  menuButton.addEventListener("click", () => {
+    const open = nav.classList.toggle("is-open");
+    menuButton.setAttribute("aria-expanded", open ? "true" : "false");
+    menuButton.setAttribute("aria-label", t(open ? "nav.menuClose" : "nav.menuOpen"));
+  });
+  nav.addEventListener("click", () => {
+    nav.classList.remove("is-open");
+    menuButton.setAttribute("aria-expanded", "false");
+    menuButton.setAttribute("aria-label", t("nav.menuOpen"));
+  });
+
+  const langBox = h("div", { class: "lang", role: "group", "aria-label": t("a11y.lang") }, [
+    h("button", {
+      type: "button",
+      text: "中文",
+      "aria-pressed": state.lang === "zh" ? "true" : "false",
+      onclick: () => setLang("zh"),
+    }),
+    h("button", {
+      type: "button",
+      text: "EN",
+      "aria-pressed": state.lang === "en" ? "true" : "false",
+      onclick: () => setLang("en"),
+    }),
+  ]);
+
+  const header = h("header", { class: "site-header" }, [
+    h("div", { class: "wrap header-inner" }, [
+      h("a", { class: "brand", href: pageHref(state.lang, "home") }, [
+        brandIcon(),
+        h("span", { class: "brand-name", text: BRAND.name[state.lang] }),
+      ]),
+      menuButton,
+      nav,
+      langBox,
+    ]),
+  ]);
+
+  const main = h("main", { id: "main" });
+  const footer = h("footer", { class: "site-footer" }, [
+    h("div", { class: "wrap footer-grid" }, [
+      h("div", {}, [
+        h("p", { class: "founder-name", text: BRAND.name[state.lang] }),
+        h("p", { text: "Flora Huang" }),
+        h("p", { text: t("founder.bio") }),
+        h("p", { text: t("founder.note") }),
+      ]),
+      h("div", {}, [
+        h("p", { text: t("footer.legal") }),
+        h("p", { text: t("footer.privacy") }),
+        h("a", { href: pageHref(state.lang, "#top"), text: t("footer.top") }),
+      ]),
+    ]),
+  ]);
+
+  const app = document.getElementById("app");
+  app.replaceChildren(
+    h("a", { class: "skip", href: "#main", text: t("a11y.skip") }),
+    header,
+    main,
+    footer,
+  );
+
+  const ctx = { lang: state.lang, sample, trial: state.trial, focus: route.focus, board: state.board };
+  if (!state.board) state.board = { filter: "issues", openGroups: new Set(), openRecord: "", retest: new Set(), lastFocus: "" };
+  ctx.board = state.board;
+  if (route.view === "home") renderHome(main, ctx);
+  else renderWorkspace(main, ctx, route.view);
+
+  if (route.view === "home") {
+    const id = location.hash.replace("#", "");
+    if (id && id !== "top" && !id.includes("/")) document.getElementById(id)?.scrollIntoView();
+  }
+}
+
+function setLang(lang) {
+  const next = `${switchLangPath(location.pathname, lang)}${location.hash}`;
+  history.pushState({}, "", next);
+  render();
+}
+
+window.addEventListener("hashchange", render);
+window.addEventListener("popstate", render);
+render();

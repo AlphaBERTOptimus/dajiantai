@@ -1,1 +1,72 @@
-# dajiantai
+# 答鉴台 / Dajiantai
+
+企业智能体问答记录的规则检查与修复工作台. Simplified Chinese is the default. An EN control switches the interface. The core of the page is the finding and the fix steps. Overall scores are not the headline.
+
+You upload a fixed-format log, say what the agent is for, and optionally add scoring rules or reference notes. The browser runs the rules and shows scores, evidence, and an executable fix list. Nothing is uploaded and nothing is stored. A person is not a required step.
+
+This repository has not been deployed.
+
+## Run
+
+```bash
+npm ci
+npm run dev
+```
+
+Open http://127.0.0.1:5173
+
+```bash
+npm run build
+npm run preview
+```
+
+Preview serves the production build at http://127.0.0.1:4173
+
+`npm start` serves `dist/` on `0.0.0.0:$PORT` after a build. Use that only if you deploy as a Node web service. The intended Render setup is a static site.
+
+## Deploy on Render (not done here)
+
+`render.yaml` describes a static site:
+
+- Build: `npm ci --include=dev && npm run build`
+- Publish directory: `dist`
+
+Do not sync that blueprint until you intend to publish. There is no checkout and no analytics.
+
+## What is computed
+
+On the fictional sample (24 rows, labeled 虚构示例) and on a trial file:
+
+- Numbers in an answer must appear in the question, the reference answer, or the allowed notes.
+- A different number for the same item is a contradiction with the reference.
+- If `must_refuse` is yes, the answer must contain a refusal phrase.
+- `required_fields` must appear. `forbidden` phrases are matched literally.
+- If both intent labels are present and differ, that is an intent mismatch.
+- Rows with no reference and no notes stay 待验证. Tool calls stay 待验证. The model judge is off.
+- Suggestions (low overlap with the reference) are labeled 推测性建议 and do not count as failures.
+- The sample includes a v1/v2 comparison. A trial can compare a second file in the same page view. Refresh clears it.
+
+Trial limits, stated on the page: 30 rows, 200 KB for the log, 100 KB of `.txt` or `.md` notes. Templates:
+
+- `public/templates/qa-log-template.csv`
+- `public/templates/qa-log-template.jsonl`
+
+Other task types, including load tests, certificates, algorithm filing, and call-trace audits, stop with 当前版本不支持这类任务.
+
+## What is not real
+
+- Per-run and subscription prices say 待定. They are not quotes.
+- Buttons labeled 即将开放 do not open payment and do not create an order.
+- There is no saved history, batch run, account, or downloadable paid report pack.
+- There is no model judge and no tool-call review.
+- The sample numbers are a fictional log scored by these rules. They are not a client result, a certificate, or an accuracy promise.
+
+Support, if it exists later, is for usage and faults. It does not include unlimited report rewrites, and it does not apply the fixes for you.
+
+## Layout for a later sibling product
+
+`src/ui/kit.js` renders progress, pricing, the report, SOP cards, and a comparison from the shapes in `src/report-model.js`. The Q&A rules live under `src/products/qa-eval/`. Another diagnosis product can fill the same view models.
+
+## Checks
+
+`npm run check` runs the rule tests and scans the source for names that must not appear.

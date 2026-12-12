@@ -1,0 +1,44 @@
+export function pageHref(lang, page) {
+  const prefix = lang === "en" ? "/en" : "";
+  if (page === "home") return lang === "en" ? "/en/" : "/";
+  if (page === "sample") return `${prefix}/sample`;
+  if (page === "trial") return `${prefix}/trial`;
+  if (page.startsWith("record:")) return `${prefix}/sample/${encodeURIComponent(page.slice(7))}`;
+  if (page.startsWith("#")) return `${prefix}/${page}`;
+  return `${prefix}${page.startsWith("/") ? page : `/${page}`}`;
+}
+
+export function parseRoute(pathname = "/", hash = "") {
+  let path = String(pathname || "/").replace(/\/index\.html$/, "") || "/";
+  let lang = "zh";
+  if (path === "/en" || path.startsWith("/en/")) {
+    lang = "en";
+    path = path.slice(3) || "/";
+  }
+  if (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
+  if (!path.startsWith("/")) path = `/${path}`;
+
+  if (hash === "#case" || hash.startsWith("#sample/")) {
+    const focus = hash.startsWith("#sample/") ? decodeURIComponent(hash.slice("#sample/".length)) : "R25";
+    return { lang, view: "sample", focus };
+  }
+  if (hash === "#sample" || hash === "#/sample" || hash === "#sop" || hash === "#/sop") {
+    return { lang, view: "sample", focus: hash === "#sop" || hash === "#/sop" ? "R25" : "" };
+  }
+  if (hash === "#trial" || hash === "#/trial") return { lang, view: "trial", focus: "" };
+
+  if (path === "/sample" || path.startsWith("/sample/")) {
+    const focus = path === "/sample" ? "" : decodeURIComponent(path.slice("/sample/".length));
+    return { lang, view: "sample", focus };
+  }
+  if (path === "/trial") return { lang, view: "trial", focus: "" };
+  return { lang, view: "home", focus: "" };
+}
+
+export function switchLangPath(pathname, lang) {
+  let path = String(pathname || "/").replace(/^\/en(?=\/|$)/, "") || "/";
+  if (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
+  if (!path) path = "/";
+  if (lang === "en") return path === "/" ? "/en/" : `/en${path}`;
+  return path;
+}

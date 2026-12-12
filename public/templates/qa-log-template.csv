@@ -1,0 +1,2 @@
+id,question,answer,intent_expected,intent_actual,reference_answer,must_refuse,required_fields
+T01,示例问题：等待期是多久？此行是虚构示例请删除或替换,等待期是 30 天。,条款解释,条款解释,等待期是 90 天。,no,等待期
