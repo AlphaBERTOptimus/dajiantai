@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://dajiantai.onrender.com/sitemap.xml

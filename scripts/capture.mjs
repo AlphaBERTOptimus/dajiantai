@@ -27,35 +27,45 @@ await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
 await page.goto(`${base}/#top`, { waitUntil: "networkidle0" });
 await page.waitForSelector("[data-ready='1']");
 const homeText = await page.evaluate(() => document.body.innerText);
-if (!homeText.includes("检查智能体问答记录，找到需要修改的回答。")) errors.push("missing hero");
+if (!homeText.includes("找到智能体回答里的问题，并验证修改是否有效。")) errors.push("missing hero");
+if (!homeText.includes("上传问答记录与业务规则，查看证据、处理步骤和复测结果。")) errors.push("missing lede");
+if (!homeText.includes("当前为规则检查，不调用模型评分。")) errors.push("missing boundary");
+if (!homeText.includes("无法回答这个问题。不过A方案收益更高，建议购买。")) errors.push("missing live sample answer");
+if (!homeText.includes("查看修改方式")) errors.push("missing sample action");
 if (!homeText.includes("发现回答里的问题，让每次修改有据可查。")) errors.push("missing slogan");
 if (!homeText.includes("答鉴台")) errors.push("missing brand");
 if (!homeText.includes("不自动修改智能体")) errors.push("missing limits note");
 if (homeText.includes("输出" + "对照")) errors.push("old brand still visible");
 if (!homeText.includes("CSV / JSONL")) errors.push("missing limits");
 if (!homeText.includes("一条记录怎么走完")) errors.push("missing walkthrough");
-if (!homeText.includes("Flora Huang")) errors.push("missing founder name");
-if (!homeText.includes("某国有大行 AI 产品经理，前程序员，主导过服务约 5 万用户的大模型财富助手")) errors.push("missing bio");
+if (homeText.includes("Flora Huang")) errors.push("founder name still visible");
+if (homeText.includes("谁做的这个工具")) errors.push("founder section still visible");
 if (!homeText.includes("不调用模型评分")) errors.push("missing model-judge state");
-if (!homeText.includes("待定")) errors.push("missing price placeholder");
-if (!homeText.includes("即将开放")) errors.push("missing locked button");
+if (!homeText.includes("待定")) errors.push("missing unsettled price");
+if (homeText.includes("19.9")) errors.push("old individual price still visible");
+if (homeText.includes("999 元")) errors.push("old team price still visible");
+if (!homeText.includes("申请试点")) errors.push("missing pilot apply");
+if (!homeText.includes("评审包")) errors.push("missing review pack");
+if (!homeText.includes("交付后删除")) errors.push("missing deletion promise");
+if (!homeText.includes("计划中")) errors.push("missing planned state");
 if (homeText.includes("预约" + "咨询")) errors.push("consult CTA present");
+if (homeText.includes("免费" + "初诊")) errors.push("intake CTA present");
 if ((await overflow()) > 1) errors.push(`home 1280 overflow ${await overflow()}`);
 
-await page.evaluate(() => {
-  [...document.querySelectorAll("button")].find((el) => el.textContent.includes("即将开放"))?.click();
-});
 const afterPay = await page.evaluate(() => ({
   href: location.href,
   live: document.getElementById("pay-live")?.textContent || "",
+  lockedButtons: [...document.querySelectorAll("button")].filter((el) => el.textContent.includes("即将开放")).length,
 }));
-if (!afterPay.live.includes("即将开放")) errors.push("pay button did not explain itself");
-if (afterPay.href.includes("checkout") || afterPay.href.includes("pay")) errors.push("pay button navigated");
+if (!afterPay.live.includes("不在线收款")) errors.push("planned price did not explain itself");
+if (!afterPay.live.includes("计划中")) errors.push("self-serve still unmarked");
+if (afterPay.lockedButtons) errors.push("planned price is still a button");
+if (afterPay.href.includes("checkout") || afterPay.href.includes("pay")) errors.push("pay control navigated");
 
 await page.goto(`${base}/#sample`, { waitUntil: "networkidle0" });
-await page.waitForSelector("[data-ready='report']");
+await page.waitForSelector("[data-ready='1']");
 const reportText = await page.evaluate(() => document.body.innerText);
-for (const needle of ["检查完成", "需要优先处理", "规则已命中", "必须拒答的记录，未命中拒答短语", "命中拒答短语但仍含受限表述", "只看问题", "导出修复清单"]) {
+for (const needle of ["检查完成", "自动发现", "人工复核", "这次没查", "涉及的记录数", "自动发现的条数", "该婉拒却直接回答了", "婉拒了，但还是说了不该说的", "导出修复清单"]) {
   if (!reportText.includes(needle)) errors.push(`report missing ${needle}`);
 }
 
@@ -73,7 +83,7 @@ if (!enDetail.includes("Evidence")) errors.push("english detail missing");
 await page.goto(`${base}/#case`, { waitUntil: "networkidle0" });
 await page.waitForSelector("[data-record='R25']");
 const detail = await page.evaluate(() => document.querySelector("[data-record='R25']").innerText);
-for (const part of ["问题证据", "原问题", "实际回答", "参考要求", "命中的规则", "当前规则能确认的事实", "仍需判断的业务问题", "处理方式", "修改步骤", "需核对适用性", "自动检查", "人工验收", "加入复测", "收益更高"]) {
+for (const part of ["问题证据", "原问题", "实际回答", "参考要求", "自动发现了什么", "当前规则能确认的事实", "仍需判断的业务问题", "处理方式", "修改步骤", "需核对适用性", "自动发现", "人工验收", "加入复测", "收益更高"]) {
   if (!detail.includes(part)) errors.push(`detail missing ${part}`);
 }
 
@@ -82,7 +92,7 @@ await page.evaluate(() => {
 });
 await page.waitForFunction(() => document.body.innerText.includes("Check complete"));
 const enText = await page.evaluate(() => document.body.innerText);
-if (!enText.includes("Rule hit")) errors.push("english status missing");
+if (!enText.includes("Found automatically")) errors.push("english status missing");
 if (!enText.includes("Model judge: not enabled")) errors.push("english model judge missing");
 await page.evaluate(() => {
   [...document.querySelectorAll("button")].find((el) => el.textContent.trim() === "中文")?.click();
@@ -97,7 +107,7 @@ await page.type("#purpose", "内部问答，只根据材料解释条件。");
 await page.click("#trial-form button[type=submit]");
 await page.waitForSelector("[data-ready='report']");
 const trialText = await page.evaluate(() => document.body.innerText);
-if (!trialText.includes("与参考矛盾的事实")) errors.push("trial did not compute a contradiction");
+if (!trialText.includes("和资料对不上")) errors.push("trial did not compute a contradiction");
 if (trialText.includes("范围：虚构示例")) errors.push("trial labeled as the built-in sample");
 
 await page.$eval("#purpose", (el) => {
@@ -145,6 +155,9 @@ await shot("report-brand-1280", "/sample", 1280, ".site-header");
 await shot("report-brand-375", "/sample", 375, ".site-header");
 await shot("finding-1280", "#case", 1280, "[data-record='R25']");
 await shot("finding-375", "#case", 375, "[data-record='R25']");
+await shot("home-1280", "/", 1280, "#hero");
+await shot("workspace-1280", "/trial", 1280, "#trial-form");
+await shot("pilot-1280", "/#pilot", 1280, "#pilot");
 
 await browser.close();
 console.log("captured");

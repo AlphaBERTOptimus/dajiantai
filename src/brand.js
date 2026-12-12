@@ -15,3 +15,14 @@ export const BRAND = {
   },
   fileSlug: "dajiantai",
 };
+
+/** Empty wechatQr hides the QR block. Email drives the pilot mailto. */
+export const CONTACT = {
+  email: "shadow_hh7@163.com",
+  wechatQr: "",
+};
+
+export function mailtoHref(subject, body) {
+  if (!CONTACT.email) return "";
+  return `mailto:${CONTACT.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}

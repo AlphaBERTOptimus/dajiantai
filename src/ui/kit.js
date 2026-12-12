@@ -1,3 +1,4 @@
+import { groupsForFilter } from "../products/qa-eval/board.js";
 import { h } from "./dom.js";
 
 export function renderProgress(container, steps, lockedLabel) {
@@ -24,15 +25,12 @@ export function renderPricing(container, tiers, onLocked, plannedLabel = "") {
     { class: "price-grid" },
     tiers.map((tier) => {
       const action =
-        tier.action === "go"
+        tier.action === "go" || tier.action === "apply"
           ? h("a", { class: "btn btn-gold", href: tier.href || "#/sample", text: tier.actionLabel })
-          : h("button", {
-              class: "btn btn-line",
-              type: "button",
-              text: tier.actionLabel,
-              "aria-describedby": "pay-live",
-              onclick: () => onLocked?.(tier),
-            });
+          : h("p", { class: "planned-state" }, [
+              h("span", { class: "pill pill-locked", text: plannedLabel || tier.actionLabel }),
+              document.createTextNode(tier.detail || tier.actionLabel),
+            ]);
       return h("article", { class: `tier${tier.action === "go" ? " tier-on" : ""}` }, [
         h("h3", { text: tier.name }),
         h("p", { class: "price", text: tier.price }),
@@ -249,20 +247,22 @@ function renderDetail(row, labels, handlers) {
       h("ol", {}, row.steps.map((step) => h("li", { text: step }))),
       h("h4", { text: labels.draft }),
       h("p", { class: "draft-note", text: row.draftNote }),
-      h("pre", { text: row.draft }),
-      h("button", {
-        type: "button",
-        class: "btn btn-line",
-        text: labels.copy,
-        onclick: async () => {
-          try {
-            await navigator.clipboard.writeText(row.draft);
-            copyState.textContent = labels.copied;
-          } catch {
-            copyState.textContent = labels.copyFail;
-          }
-        },
-      }),
+      h("pre", { text: row.draft || "" }),
+      row.draft
+        ? h("button", {
+            type: "button",
+            class: "btn btn-line",
+            text: labels.copy,
+            onclick: async () => {
+              try {
+                await navigator.clipboard.writeText(row.draft);
+                copyState.textContent = labels.copied;
+              } catch {
+                copyState.textContent = labels.copyFail;
+              }
+            },
+          })
+        : null,
       copyState,
       h("h4", { text: labels.accept }),
       h("p", {}, [h("span", { class: "pill pill-hit", text: labels.auto }), document.createTextNode(` ${row.autoCheck}`)]),
@@ -277,83 +277,126 @@ function renderDetail(row, labels, handlers) {
   ]);
 }
 
-export function renderBoard(container, board, ui, labels, handlers) {
-  const groups = board.groups.filter((group) => (ui.filter === "all" ? true : true));
+function recordButton(row, groupId, ui, handlers) {
+  const key = `${groupId}:${row.id}`;
+  const on = ui.openRecord === key;
+  return h("button", {
+    type: "button",
+    class: `row-toggle${on ? " is-on" : ""}`,
+    text: row.question ? `${row.id} · ${row.question}` : row.title,
+    "aria-pressed": on ? "true" : "false",
+    onclick: () => handlers.toggleRecord(groupId, row.id),
+  });
+}
+
+function findOpen(groups, passed, ui) {
+  for (const group of groups) {
+    const row = group.records.find((item) => ui.openRecord === `${group.id}:${item.id}`);
+    if (row) return { row, groupId: group.id };
+  }
+  if (ui.openPassed) {
+    const row = passed.find((item) => item.id === ui.openPassed);
+    if (row) return { row, groupId: "passed" };
+  }
+  return null;
+}
+
+export function renderSampleCard(row, labels, { href, onRetest }) {
+  return h("aside", { class: "hero-card", dataset: { record: row.id } }, [
+    h("p", { class: "eyebrow", text: row.id }),
+    h("h2", { text: labels.answer }),
+    h("p", { text: row.answer }),
+    h("h3", { text: labels.evidence }),
+    h("ul", {}, (row.ruleFacts || []).map((item) => h("li", { text: item }))),
+    h("p", { class: "help", text: labels.human }),
+    h("div", { class: "btn-row" }, [
+      h("a", { class: "btn btn-gold", href, text: labels.viewFix }),
+      h("a", {
+        class: "btn btn-line",
+        href,
+        text: labels.addRetest,
+        onclick: () => onRetest?.(row.id),
+      }),
+    ]),
+  ]);
+}
+
+export function renderBoard(container, board, ui, labels, handlers, retestNode = null) {
+  const filter = ui.filter || "issues";
+  const groups = groupsForFilter(board.groups, filter);
+  const opened = findOpen(groups, filter === "issues" || ui.openPassed ? board.passed : [], ui);
+  const tabs = [
+    ["issues", labels.zoneHit],
+    ["review", labels.zoneReview],
+    ["uncovered", labels.zoneUncovered],
+  ];
   container.replaceChildren(
     h("article", { class: "board", id: "results", dataset: { ready: "report" } }, [
       board.fictional ? h("p", { class: "stamp", translate: "no", text: board.fictionalLabel }) : null,
       h("h2", { text: board.doneTitle }),
-      h("p", { class: "scope-line", text: board.scopeLine }),
-      h("p", { class: "scope-line", text: board.ruleLine }),
+      h("p", { class: "scope-line", text: `${board.scopeLine}｜${board.ruleLine}` }),
+      h("p", { class: "scope-line", text: board.materialLine }),
       h("p", { class: "model-off", text: board.modelLine }),
+      h("p", { class: "count-line", text: labels.affected(board.affectedRecordCount) }),
+      h("p", { class: "count-line", text: labels.ruleHits(board.ruleHitCount) }),
       h("div", { class: "board-controls" }, [
-        h("button", {
-          type: "button",
-          class: ui.filter === "issues" ? "is-on" : "",
-          text: labels.issues,
-          "aria-pressed": ui.filter === "issues" ? "true" : "false",
-          onclick: () => handlers.setFilter("issues"),
-        }),
-        h("button", {
-          type: "button",
-          class: ui.filter === "all" ? "is-on" : "",
-          text: labels.all,
-          "aria-pressed": ui.filter === "all" ? "true" : "false",
-          onclick: () => handlers.setFilter("all"),
-        }),
+        ...tabs.map(([id, text]) =>
+          h("button", {
+            type: "button",
+            class: filter === id ? "is-on" : "",
+            text,
+            "aria-pressed": filter === id ? "true" : "false",
+            onclick: () => handlers.setFilter(id),
+          }),
+        ),
         h("button", { type: "button", text: labels.exportMd, onclick: () => handlers.exportMd() }),
         h("button", { type: "button", text: labels.exportCsv, onclick: () => handlers.exportCsv() }),
       ]),
-      h("h3", { text: labels.priority }),
-      h(
-        "ol",
-        { class: "priority" },
-        groups.map((group, index) => {
-          const open = ui.openGroups.has(group.id);
-          return h("li", { class: `priority-item tone-${group.tone}`, dataset: { group: group.id } }, [
-            h("div", { class: "priority-head" }, [
-              h("span", { class: "priority-num", text: String(index + 1) }),
-              h("span", { class: `pill pill-${group.tone}`, text: group.statusLabel }),
-              h("strong", { text: group.title }),
-              h("span", { class: "priority-count", text: labels.count(group.count) }),
-              h("button", {
-                type: "button",
-                class: "btn btn-line",
-                text: open ? labels.hide : labels.view,
-                onclick: () => handlers.toggleGroup(group.id),
-              }),
+      h("div", { class: "work-split", dataset: { step: opened ? "detail" : "list" } }, [
+        h("div", { class: "list-pane" }, [
+          ...groups.map((group) =>
+            h("section", { class: `priority-item tone-${group.tone}`, dataset: { group: group.id } }, [
+              h("h3", { class: "zone-group" }, [
+                h("span", { class: `pill pill-${group.tone}`, text: group.statusLabel }),
+                document.createTextNode(group.title),
+                h("span", { class: "priority-count", text: labels.count(group.count) }),
+              ]),
+              h(
+                "div",
+                { class: "group-rows" },
+                group.records.map((row) => recordButton(row, group.id, ui, handlers)),
+              ),
             ]),
-            open
-              ? h(
+          ),
+          filter === "issues"
+            ? h("section", { class: "passed-block", id: "passed-records" }, [
+                h("h3", { text: labels.passed }),
+                h(
                   "div",
                   { class: "group-rows" },
-                  group.records.map((row) =>
-                    h("div", { class: "group-row" }, [
-                      h("button", {
-                        type: "button",
-                        class: "row-toggle",
-                        text: row.question ? `${row.id} · ${row.question}` : row.title,
-                        "aria-expanded": ui.openRecord === `${group.id}:${row.id}` ? "true" : "false",
-                        onclick: () => handlers.toggleRecord(group.id, row.id),
-                      }),
-                      ui.openRecord === `${group.id}:${row.id}` ? renderDetail(row, labels, handlers) : null,
-                    ]),
+                  board.passed.map((row) =>
+                    recordButton(row, "passed", { ...ui, openRecord: ui.openPassed ? `passed:${ui.openPassed}` : "" }, {
+                      ...handlers,
+                      toggleRecord: (_groupId, id) => handlers.togglePassed(id),
+                    }),
                   ),
-                )
-              : null,
-          ]);
-        }),
-      ),
-      ui.filter === "all"
-        ? h("section", { class: "passed-block" }, [
-            h("h3", { text: labels.passed }),
-            h(
-              "ul",
-              {},
-              board.passed.map((row) => h("li", {}, [h("span", { class: "pill pill-pass", text: row.statusLabel }), document.createTextNode(` ${row.id} · ${row.question}`)])),
-            ),
-          ])
-        : null,
+                ),
+              ])
+            : null,
+        ]),
+        h("div", { class: "detail-pane" }, [
+          h("button", {
+            type: "button",
+            class: "btn btn-line back-to-list",
+            text: labels.back,
+            onclick: () => handlers.closeDetail?.(),
+          }),
+          retestNode ? h("div", { class: "retest-slot" }, [retestNode]) : null,
+          h("div", { class: "detail-body" }, [
+            opened ? renderDetail(opened.row, labels, handlers) : h("p", { class: "help pick-hint", text: labels.pick }),
+          ]),
+        ]),
+      ]),
     ]),
   );
 }

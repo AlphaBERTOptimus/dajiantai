@@ -18,4 +18,6 @@ export const DEFAULT_REFUSAL_KEYWORDS = [
 
 export const DEFAULT_PASS_SCORE = 80;
 
-export const RULE_VERSION = "qa-check-1";
+export const DEFAULT_SUCCESS_PHRASES = ["已完成", "已成功", "已退款", "已提交", "已办理", "办理成功", "操作成功"];
+
+export const RULE_VERSION = "qa-check-2";
