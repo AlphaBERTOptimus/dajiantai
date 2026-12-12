@@ -1,7 +1,9 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { appRoutes } from "../src/route-meta.js";
+import { en } from "../src/i18n/en.js";
+import { zh } from "../src/i18n/zh.js";
+import { appRoutes, SITE_ORIGIN } from "../src/route-meta.js";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 
@@ -101,6 +103,12 @@ function personalize(shell, meta) {
     `$1${escapeText(meta.noscript)}$2`,
     "noscript",
   );
+  const pack = meta.lang === "en" ? en : zh;
+  const inner =
+    meta.page === "home"
+      ? `<main><h1>${escapeText(pack["hero.title"])}</h1><p>${escapeText(pack["hero.lede"])}</p><p>${escapeText(pack["hero.boundary"])}</p></main>`
+      : `<main><h1>${escapeText(meta.title)}</h1><p>${escapeText(meta.description)}</p></main>`;
+  html = replaceTag(html, /<div id="app">[\s\S]*?<\/div>/, `<div id="app">${inner}</div>`, "app shell");
   assertRootAbsoluteAssets(html);
   return html;
 }
@@ -156,4 +164,15 @@ for (const route of routes) {
   await writeFile(file, personalize(shell, route));
 }
 await writeFile(join(dist, "404.html"), notFoundPage(stylesheetHref(shell)));
-console.log(`emitted ${routes.length} route shells and dist/404.html`);
+const urls = routes.map((route) => `${SITE_ORIGIN}${route.path}`);
+const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.map((url) => `  <url><loc>${url}</loc></url>`).join("\n")}
+</urlset>
+`;
+await writeFile(join(dist, "sitemap.xml"), sitemap);
+await writeFile(
+  join(dist, "robots.txt"),
+  `User-agent: *\nAllow: /\n\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`,
+);
+console.log(`emitted ${routes.length} route shells, dist/404.html, robots.txt, and sitemap.xml`);

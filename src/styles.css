@@ -169,11 +169,33 @@ p { margin: 0 0 0.8em; }
   display: inline-flex;
   align-items: center;
   min-height: 1.6rem;
+  margin-inline-end: 8px;
   padding: 0 8px;
   border: 1px solid var(--line);
   font-size: 0.78rem;
   letter-spacing: 0.04em;
 }
+.tier li, .planned-state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.planned-state { color: var(--ink-soft); margin: 12px 0 0; }
+.file-picker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px dashed rgba(23, 59, 50, 0.35);
+  background: var(--card);
+  padding: 12px;
+}
+.file-picker input[type="file"] {
+  max-width: 100%;
+  color: var(--ink);
+  font: inherit;
+}
+.file-face { font-weight: 650; }
 .pill-verified, .pill-fail { color: var(--bad); border-color: var(--bad); }
 .pill-pending { color: var(--gold-deep); border-color: var(--gold-deep); }
 .pill-speculative, .pill-locked { color: var(--gold-deep); border-color: var(--gold); }

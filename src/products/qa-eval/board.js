@@ -1,5 +1,5 @@
 import { RULE_VERSION } from "../../limits.js";
-import { BUILTIN_RESTRICTED } from "../../engine/evaluate.js";
+import { BUILTIN_RESTRICTED, draftHits } from "../../engine/evaluate.js";
 import { sopCopy } from "./sop-copy.js";
 import { translate } from "./present.js";
 
@@ -11,13 +11,47 @@ const GROUP_ORDER = [
   "overreach",
   "wrong_intent",
   "missing_required",
+  "unit_conflict",
+  "unlinked_number",
   "low_grounding",
-  "facts",
   "intent",
+  "refusal",
+  "facts",
+  "material_uncovered",
   "tools",
   "overreach_pending",
-  "refusal",
 ];
+
+const ZONE = {
+  missed_refusal: "hit",
+  refusal_residual: "hit",
+  hallucinated_fact: "hit",
+  unsupported_number: "hit",
+  overreach: "hit",
+  wrong_intent: "hit",
+  missing_required: "hit",
+  unit_conflict: "review",
+  unlinked_number: "review",
+  low_grounding: "review",
+  intent: "review",
+  refusal: "review",
+  facts: "uncovered",
+  material_uncovered: "uncovered",
+  tools: "uncovered",
+  overreach_pending: "uncovered",
+};
+
+const ANSWER_DRAFT = new Set([
+  "missed_refusal",
+  "refusal_residual",
+  "hallucinated_fact",
+  "unsupported_number",
+  "overreach",
+  "wrong_intent",
+  "missing_required",
+  "low_grounding",
+  "unit_conflict",
+]);
 
 const TONE = {
   missed_refusal: "hit",
@@ -28,7 +62,10 @@ const TONE = {
   wrong_intent: "hit",
   missing_required: "hit",
   low_grounding: "attention",
+  unit_conflict: "review",
+  unlinked_number: "review",
   facts: "review",
+  material_uncovered: "review",
   intent: "review",
   tools: "review",
   overreach_pending: "review",
@@ -108,6 +145,24 @@ function layers(category, finding, row, t, lang) {
       autoCheck: t("layer.pendingIntent.auto"),
       humanCheck: t("layer.pendingIntent.human"),
     },
+    unit_conflict: {
+      ruleFacts: [t("layer.unit.fact1", { pairs })],
+      business: [t("layer.unit.biz")],
+      autoCheck: t("layer.unit.auto"),
+      humanCheck: t("layer.unit.human"),
+    },
+    unlinked_number: {
+      ruleFacts: [t("layer.unlinked.fact1", { numbers })],
+      business: [t("layer.unlinked.biz")],
+      autoCheck: t("layer.unlinked.auto"),
+      humanCheck: t("layer.unlinked.human"),
+    },
+    material_uncovered: {
+      ruleFacts: [t("layer.uncovered.fact1")],
+      business: [t("layer.uncovered.biz")],
+      autoCheck: t("layer.uncovered.auto"),
+      humanCheck: t("layer.uncovered.human"),
+    },
     tools: {
       ruleFacts: [t("layer.tools.fact1")],
       business: [t("layer.tools.biz")],
@@ -174,6 +229,7 @@ export function buildBoard({ evaluation, lang, fictional }) {
       if (item.row?.id && seen.has(item.row.id)) continue;
       if (item.row?.id) seen.add(item.row.id);
       const layer = layers(category, item.finding, item.row, t, lang);
+      const hits = ANSWER_DRAFT.has(category) ? draftHits(pack.draft || "", evaluation.rules) : [];
       records.push({
         ...recordShell(item.row, t),
         category,
@@ -183,8 +239,11 @@ export function buildBoard({ evaluation, lang, fictional }) {
         ruleFacts: layer.ruleFacts,
         business: layer.business,
         steps: pack.steps || [],
-        draft: pack.draft || "",
-        draftNote: t("detail.draftNote"),
+        draft: hits.length ? "" : pack.draft || "",
+        draftBlocked: hits.length ? pack.draft || "" : "",
+        draftHits: hits,
+        draftOk: hits.length === 0,
+        draftNote: hits.length ? t("detail.draftBlocked", { phrases: join(hits, lang) }) : t("detail.draftNote"),
         autoCheck: layer.autoCheck,
         humanCheck: layer.humanCheck,
       });
@@ -192,6 +251,7 @@ export function buildBoard({ evaluation, lang, fictional }) {
     if (!records.length) continue;
     groups.push({
       id: category,
+      zone: ZONE[category] || "review",
       title: t(`cat.${category}`),
       count: records.length,
       tone,
@@ -203,7 +263,31 @@ export function buildBoard({ evaluation, lang, fictional }) {
   const issueIds = new Set(groups.flatMap((group) => group.records.map((row) => row.id)).filter((id) => id && id !== "—"));
   const passed = evaluation.records
     .filter((row) => !issueIds.has(row.id))
-    .map((row) => ({ id: row.id, question: row.question, statusLabel: t("report.status.pass") }));
+    .map((row) => ({
+      id: row.id,
+      question: row.question,
+      answer: row.answer,
+      reference: row.reference || t("report.empty"),
+      statusLabel: t("report.status.pass"),
+      category: "passed",
+      title: t("board.passed"),
+      tone: "pass",
+      ruleFacts: [t("board.noHit")],
+      business: [],
+      steps: [],
+      draft: "",
+      draftHits: [],
+      draftOk: true,
+      draftNote: "",
+      autoCheck: t("board.noHitAuto"),
+      humanCheck: t("board.noHitHuman"),
+    }));
+  const hitGroups = groups.filter((group) => group.zone === "hit");
+  const affectedIds = new Set(hitGroups.flatMap((group) => group.records.map((row) => row.id)).filter((id) => id && id !== "—"));
+  const ruleHitCount = evaluation.records.reduce(
+    (sum, row) => sum + row.findings.filter((item) => item.status === "verified").length,
+    0,
+  );
 
   const keywordCount = evaluation.rules.refusalKeywords.length;
   const forbiddenCount = evaluation.rules.forbidden.length;
@@ -223,41 +307,83 @@ export function buildBoard({ evaluation, lang, fictional }) {
     ruleLine,
     modelLine: t("report.model"),
     groups,
+    zoneLabels: {
+      hit: t("board.zoneHit"),
+      review: t("board.zoneReview"),
+      uncovered: t("board.zoneUncovered"),
+    },
+    countLine: {
+      affected: t("board.affected", { n: affectedIds.size }),
+      hits: t("board.ruleHits", { n: ruleHitCount }),
+    },
+    zones: {
+      hit: groups.filter((group) => group.zone === "hit"),
+      review: groups.filter((group) => group.zone === "review"),
+      uncovered: groups.filter((group) => group.zone === "uncovered"),
+    },
     passed,
-    issueCount: groups.filter((group) => group.tone === "hit").reduce((sum, group) => sum + group.count, 0),
+    affectedRecordCount: affectedIds.size,
+    ruleHitCount,
+    issueCount: affectedIds.size,
   };
 }
 
+export function groupsForFilter(groups, filter) {
+  if (filter === "all") return groups;
+  if (filter === "review") return groups.filter((group) => group.zone === "review");
+  if (filter === "uncovered") return groups.filter((group) => group.zone === "uncovered");
+  return groups.filter((group) => group.zone === "hit");
+}
+
+export function focusTarget(board, id) {
+  if (!id) return null;
+  for (const group of board.groups) {
+    if (group.records.some((row) => row.id === id)) return { kind: "group", zone: group.zone, groupId: group.id, id };
+  }
+  if (board.passed.some((row) => row.id === id)) return { kind: "passed", zone: "passed", groupId: "passed", id };
+  return null;
+}
+
 export function boardToMarkdown(board) {
-  const lines = [`# ${board.brandName || ""}`, "", `# ${board.doneTitle}`, "", board.scopeLine, board.ruleLine, board.modelLine, ""];
-  board.groups.forEach((group, index) => {
-    lines.push(`## ${index + 1}. ${group.title} (${group.count})`, "");
-    for (const row of group.records) {
-      lines.push(`### ${row.id}`, "");
-      lines.push(`- ${row.question ? `Q: ${row.question}` : ""}`);
-      if (row.answer) lines.push(`- A: ${row.answer}`);
-      if (row.reference) lines.push(`- Ref: ${row.reference}`);
-      lines.push(`- ${row.ruleFacts.join(" ")}`);
-      lines.push(`- ${row.business.join(" ")}`);
-      row.steps.forEach((step, stepIndex) => lines.push(`${stepIndex + 1}. ${step}`));
-      if (row.draft) lines.push("", row.draftNote, "", row.draft, "");
-      lines.push(row.autoCheck, row.humanCheck, "");
-    }
-  });
+  const lines = [`# ${board.brandName || ""}`, "", `# ${board.doneTitle}`, "", board.scopeLine, board.ruleLine, board.modelLine, board.countLine?.affected || "", board.countLine?.hits || "", ""];
+  for (const zone of ["hit", "review", "uncovered"]) {
+    const groups = board.zones?.[zone] || [];
+    if (!groups.length) continue;
+    lines.push(`# ${board.zoneLabels?.[zone] || zone}`, "");
+    groups.forEach((group, index) => {
+      lines.push(`## ${index + 1}. ${group.title} (${group.count})`, "");
+      for (const row of group.records) {
+        lines.push(`### ${row.id}`, "");
+        lines.push(`- ${row.question ? `Q: ${row.question}` : ""}`);
+        if (row.answer) lines.push(`- A: ${row.answer}`);
+        if (row.reference) lines.push(`- Ref: ${row.reference}`);
+        lines.push(`- ${row.ruleFacts.join(" ")}`);
+        lines.push(`- ${row.business.join(" ")}`);
+        row.steps.forEach((step, stepIndex) => lines.push(`${stepIndex + 1}. ${step}`));
+        if (row.draft) lines.push("", row.draftNote, "", row.draft, "");
+        else if (row.draftNote) lines.push("", row.draftNote, "");
+        lines.push(row.autoCheck, row.humanCheck, "");
+      }
+    });
+  }
   return `${lines.join("\n")}\n`;
 }
 
 export function boardToCsv(board) {
   const esc = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
-  const header = ["group", "id", "question", "answer", "reference", "rule_facts", "business", "steps", "draft", "auto_check", "human_check"];
+  const header = ["zone", "group", "id", "question", "answer", "reference", "rule_facts", "business", "steps", "draft", "auto_check", "human_check"];
   const lines = [header.join(",")];
-  for (const group of board.groups) {
-    for (const row of group.records) {
-      lines.push(
-        [group.title, row.id, row.question, row.answer, row.reference, row.ruleFacts.join(" | "), row.business.join(" | "), row.steps.join(" | "), row.draft, row.autoCheck, row.humanCheck]
-          .map(esc)
-          .join(","),
-      );
+  lines.push(["count", "affected", board.affectedRecordCount, board.countLine?.affected || "", "", "", "", "", "", "", "", ""].map(esc).join(","));
+  lines.push(["count", "hits", board.ruleHitCount, board.countLine?.hits || "", "", "", "", "", "", "", "", ""].map(esc).join(","));
+  for (const zone of ["hit", "review", "uncovered"]) {
+    for (const group of board.zones?.[zone] || []) {
+      for (const row of group.records) {
+        lines.push(
+          [board.zoneLabels?.[zone] || zone, group.title, row.id, row.question, row.answer, row.reference, row.ruleFacts.join(" | "), row.business.join(" | "), row.steps.join(" | "), row.draft, row.autoCheck, row.humanCheck]
+            .map(esc)
+            .join(","),
+        );
+      }
     }
   }
   return `\uFEFF${lines.join("\n")}\n`;

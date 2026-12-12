@@ -76,7 +76,7 @@ export function renderHome(main, ctx) {
         h("p", { class: "lede", text: t("price.lede") }),
         priceHost,
         h("p", { class: "support-note", text: t("price.support") }),
-        h("p", { id: "pay-live", class: "live", role: "status" }),
+        h("p", { id: "pay-live", class: "live", role: "status", text: t("price.notOpen") }),
       ]),
     ]),
     h("section", { class: "section", id: "bounds" }, [

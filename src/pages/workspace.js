@@ -1,7 +1,8 @@
 import { assessInput, recordsToCsv } from "../engine/parse.js";
-import { evaluateRun } from "../engine/evaluate.js";
-import { sampleRecordsV1 } from "../products/qa-eval/sample.js";
-import { boardToCsv, boardToMarkdown, buildBoard } from "../products/qa-eval/board.js";
+import { compareRetest, evaluateRun } from "../engine/evaluate.js";
+import { RULE_VERSION } from "../limits.js";
+import { sampleRecordsV1, sampleRecordsV2 } from "../products/qa-eval/sample.js";
+import { boardToCsv, boardToMarkdown, buildBoard, focusTarget } from "../products/qa-eval/board.js";
 import { translate } from "../products/qa-eval/present.js";
 import { BRAND } from "../brand.js";
 import { pageHref } from "../routes.js";
@@ -19,7 +20,7 @@ function readFile(file) {
 
 export function renderWorkspace(main, ctx, view) {
   const t = translate(ctx.lang);
-  if (!ctx.board) ctx.board = { filter: "issues", openGroups: new Set(), openRecord: "", retest: new Set(), lastFocus: "" };
+  if (!ctx.board) ctx.board = { filter: "issues", openGroups: new Set(), openRecord: "", openPassed: "", retest: new Set(), lastFocus: "" };
   const progressHost = h("div", { id: "run-progress" });
   const resultHost = h("div", { id: "run-result" });
   const errorHost = h("div", { id: "run-error" });
@@ -34,16 +35,42 @@ export function renderWorkspace(main, ctx, view) {
     resultHost.replaceChildren();
   };
 
-  const showReport = (evaluation, { fictional }) => {
+  const retestList = (title, ids) =>
+    h("p", { class: "retest-line" }, [h("strong", { text: title }), document.createTextNode(ids.length ? ` ${ids.join("、")}` : " —")]);
+
+  const renderRetest = () => {
+    const report = ctx.retest;
+    if (!report) return h("p", { class: "help", id: "retest-empty", text: t("retest.none") });
+    return h("section", { id: "retest-report", class: "retest-report" }, [
+      h("h3", { text: t("retest.title") }),
+      h("p", { text: t("retest.rule", { version: report.ruleVersion || RULE_VERSION }) }),
+      h("p", { text: report.materialsSame ? t("retest.materialsSame") : t("retest.materialsDiff") }),
+      h("p", { text: report.idsMatch ? t("retest.idsMatch") : t("retest.idsDiffer") }),
+      retestList(t("retest.resolved"), report.resolved),
+      retestList(t("retest.still"), report.still),
+      retestList(t("retest.introduced"), report.introduced),
+      retestList(t("retest.incomparable"), report.incomparable),
+      retestList(t("retest.missing"), report.missing),
+      retestList(t("retest.added"), report.added),
+      h("p", { class: "help", text: t("retest.selected", { n: ctx.board.retest.size }) }),
+    ]);
+  };
+
+  const showReport = (evaluation, { fictional, scroll = false }) => {
     errorHost.replaceChildren();
     const board = buildBoard({ evaluation, lang: ctx.lang, fictional });
     if (ctx.focus && ctx.board.lastFocus !== ctx.focus) {
       ctx.board.lastFocus = ctx.focus;
-      const group = board.groups.find((item) => item.records.some((row) => row.id === ctx.focus));
-      if (group) {
-        ctx.board.openGroups = new Set([group.id]);
-        ctx.board.openRecord = `${group.id}:${ctx.focus}`;
-        ctx.board.filter = "issues";
+      const target = focusTarget(board, ctx.focus);
+      if (target?.kind === "group") {
+        ctx.board.openGroups = new Set([target.groupId]);
+        ctx.board.openRecord = `${target.groupId}:${ctx.focus}`;
+        ctx.board.openPassed = "";
+        ctx.board.filter = target.zone === "hit" ? "issues" : "all";
+      } else if (target?.kind === "passed") {
+        ctx.board.filter = "all";
+        ctx.board.openPassed = ctx.focus;
+        ctx.board.openRecord = `passed:${ctx.focus}`;
       }
     }
     const labels = {
@@ -56,6 +83,8 @@ export function renderWorkspace(main, ctx, view) {
       hide: t("board.hide"),
       passed: t("board.passed"),
       count: (n) => t("board.count", { n }),
+      affected: (n) => t("board.affected", { n }),
+      ruleHits: (n) => t("board.ruleHits", { n }),
       evidence: t("detail.evidence"),
       question: t("detail.question"),
       answer: t("detail.answer"),
@@ -99,11 +128,17 @@ export function renderWorkspace(main, ctx, view) {
           else ctx.board.retest.add(id);
           paint();
         },
+        togglePassed: (id) => {
+          ctx.board.openPassed = ctx.board.openPassed === id ? "" : id;
+          ctx.board.openRecord = ctx.board.openPassed ? `passed:${id}` : "";
+          paint();
+        },
         retestHas: (id) => ctx.board.retest.has(id),
       });
     };
-    progressHost.replaceChildren();
+    progressHost.replaceChildren(renderRetest());
     paint();
+    if (scroll) resultHost.scrollIntoView({ block: "start" });
     if (ctx.focus) {
       requestAnimationFrame(() => {
         document.querySelector(`[data-record="${ctx.focus}"]`)?.scrollIntoView({ block: "start" });
@@ -130,7 +165,9 @@ export function renderWorkspace(main, ctx, view) {
       showError(assessed.code, assessed.detail, { n: assessed.rows });
       return;
     }
-    const evaluation = evaluateRun({ records: assessed.records, rules: assessed.rules, docs: assessed.docs });
+    const rulesForRun = slot === "b" && ctx.trial.rulesParsed ? ctx.trial.rulesParsed : assessed.rules;
+    const docsForRun = slot === "b" && ctx.trial.a ? ctx.trial.docs || "" : assessed.docs;
+    const evaluation = evaluateRun({ records: assessed.records, rules: rulesForRun, docs: docsForRun });
     if (slot === "b") ctx.trial.b = evaluation;
     else {
       ctx.trial.a = evaluation;
@@ -138,7 +175,24 @@ export function renderWorkspace(main, ctx, view) {
     }
     ctx.trial.error = null;
     ctx.trial.purpose = purpose;
-    showReport(evaluation, { fictional: false });
+    if (slot !== "b") {
+      ctx.trial.rulesParsed = assessed.rules;
+      ctx.trial.docs = assessed.docs;
+      ctx.trial.materialKey = `${purpose}\n${rulesText}\n${notes}`;
+    }
+    if (slot === "b" && ctx.trial.a) {
+      const materialsSame = ctx.trial.materialKey === `${purpose}\n${rulesText}\n${ctx.trial.docs || ""}`;
+      ctx.retest = compareRetest(ctx.trial.a, evaluation, {
+        materialsSame,
+        selectedIds: [...ctx.board.retest],
+      });
+    }
+    showReport(slot === "b" ? ctx.trial.a : evaluation, { fictional: false, scroll: true });
+    if (slot === "b") paintRetestScroll();
+  };
+
+  const paintRetestScroll = () => {
+    requestAnimationFrame(() => document.getElementById("retest-report")?.scrollIntoView({ block: "start" }));
   };
 
   if (view === "sample" || view === "sop") {
@@ -172,12 +226,12 @@ export function renderWorkspace(main, ctx, view) {
     ]),
     h("p", { class: "help", text: t("work.templateNote") }),
     h("p", { class: "help", text: t("work.columns") }),
-    h("label", { for: "log-file" }, [h("span", { text: t("work.file") }), file]),
+    h("label", { for: "log-file", class: "file-picker" }, [h("span", { class: "file-face", text: t("work.file") }), file]),
     h("label", { for: "purpose" }, [h("span", { text: t("work.purpose") }), purpose]),
     h("label", { for: "rules" }, [h("span", { text: t("work.rules") }), rules]),
     h("p", { class: "help", text: t("work.rulesHelp") }),
     h("label", { for: "docs" }, [h("span", { text: t("work.docs") }), docs]),
-    h("label", { for: "doc-file" }, [h("span", { text: t("work.docFile") }), docFile]),
+    h("label", { for: "doc-file", class: "file-picker" }, [h("span", { class: "file-face", text: t("work.docFile") }), docFile]),
     h("button", {
       class: "btn btn-gold",
       type: "submit",
@@ -201,12 +255,54 @@ export function renderWorkspace(main, ctx, view) {
     });
   });
 
+  const revised = h("input", { id: "log-file-b", name: "log-b", type: "file", accept: ".csv,.jsonl,text/csv,application/jsonl" });
+  const revisedForm = h("form", { id: "retest-form", class: "tool-form" }, [
+    h("p", { class: "help", text: t("retest.selected", { n: ctx.board.retest.size }) }),
+    h("label", { for: "log-file-b", class: "file-picker" }, [h("span", { class: "file-face", text: t("retest.upload") }), revised]),
+    h("button", { class: "btn btn-gold", type: "submit", text: t("retest.upload") }),
+  ]);
+  revisedForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const picked = revised.files?.[0];
+    if (!picked || !ctx.trial.a) {
+      showError("format", "retest.none");
+      return;
+    }
+    await runTrial(picked, {
+      purpose: ctx.trial.purpose,
+      rulesText: ctx.trial.rules || "",
+      docFile: null,
+      docText: ctx.trial.docs || "",
+      slot: "b",
+    });
+  });
+
   const samplePanel = h("div", { class: "btn-row" }, [
     h("button", {
       class: "btn btn-line",
       type: "button",
       text: t("work.downloadSample"),
       onclick: () => downloadText(`${BRAND.fileSlug}-sample.csv`, recordsToCsv(sampleRecordsV1), "text/csv;charset=utf-8"),
+    }),
+    h("button", {
+      class: "btn btn-line",
+      type: "button",
+      text: t("retest.download"),
+      onclick: () => downloadText(`${BRAND.fileSlug}-sample-revised.csv`, recordsToCsv(sampleRecordsV2), "text/csv;charset=utf-8"),
+    }),
+    h("button", {
+      class: "btn btn-dark",
+      type: "button",
+      id: "run-sample-retest",
+      text: t("retest.runSample"),
+      onclick: () => {
+        ctx.retest = compareRetest(ctx.sample.v1, ctx.sample.v2, {
+          materialsSame: true,
+          selectedIds: [...ctx.board.retest],
+        });
+        showReport(ctx.sample.v1, { fictional: true });
+        paintRetestScroll();
+      },
     }),
   ]);
 
@@ -220,6 +316,7 @@ export function renderWorkspace(main, ctx, view) {
     h("div", { class: "wrap work" }, [
       tabs,
       view === "trial" ? form : samplePanel,
+      view === "trial" ? revisedForm : null,
       errorHost,
       progressHost,
       resultHost,

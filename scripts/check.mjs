@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
-import { evaluateRun } from "../src/engine/evaluate.js";
+import { assessMaterial, compareRetest, draftHits, evaluateRun } from "../src/engine/evaluate.js";
 import { assessInput, parseRules, recordsToCsv } from "../src/engine/parse.js";
 import { en } from "../src/i18n/en.js";
 import { zh } from "../src/i18n/zh.js";
@@ -11,7 +11,7 @@ import { BRAND } from "../src/brand.js";
 import { appRoutes, routePages } from "../src/route-meta.js";
 import { sampleRecordsV1 } from "../src/products/qa-eval/sample.js";
 import { buildReport } from "../src/products/qa-eval/present.js";
-import { buildBoard } from "../src/products/qa-eval/board.js";
+import { boardToCsv, boardToMarkdown, buildBoard, focusTarget, groupsForFilter } from "../src/products/qa-eval/board.js";
 
 const zhKeys = Object.keys(zh).sort();
 const enKeys = Object.keys(en).sort();
@@ -184,6 +184,90 @@ for (const file of walk(root)) {
   }
 }
 assert.deepEqual(hits, []);
+
+const blankRules = parseRules("pass_score: 80\nrefusal_keywords: 无法回答");
+const unitRun = evaluateRun({
+  records: [
+    {
+      id: "U1",
+      question: "等待期是多久？",
+      answer: "等待期为30年",
+      reference: "等待期为30天",
+      intentExpected: "条款解释",
+      intentActual: "条款解释",
+      mustRefuse: false,
+      requiredFields: [],
+    },
+  ],
+  rules: blankRules,
+  docs: "",
+});
+const unitRow = unitRun.records[0];
+const unitCheck = unitRow.numberChecks.find((item) => item.field === "等待期");
+assert.equal(unitCheck.status, "unit_conflict");
+assert.equal(unitCheck.value, "30");
+assert.equal(unitCheck.unit, "年");
+assert.equal(unitCheck.evidence.unit, "天");
+assert.equal(unitCheck.evidence.source, "reference");
+assert.equal(unitRow.numberChecks.some((item) => item.status === "match"), false);
+assert.ok(unitRow.findings.some((item) => item.category === "unit_conflict" && item.status === "needs_check"));
+assert.notEqual(unitRow.status, "pass");
+
+const englishRun = evaluateRun({
+  records: [
+    {
+      id: "E1",
+      question: "What is the waiting period?",
+      answer: "The waiting period is thirty days.",
+      reference: "The waiting period is thirty days according to the policy wording.",
+      intentExpected: "",
+      intentActual: "",
+      mustRefuse: false,
+      requiredFields: [],
+    },
+  ],
+  rules: blankRules,
+  docs: "",
+});
+const englishRow = englishRun.records[0];
+assert.deepEqual(assessMaterial(englishRow.reference, ""), { present: true, understood: false, text: englishRow.reference });
+assert.equal(englishRow.material.present, true);
+assert.equal(englishRow.material.understood, false);
+assert.ok(englishRow.findings.some((item) => item.category === "material_uncovered" && item.note === "材料已提供，当前规则未覆盖"));
+assert.equal(englishRow.findings.some((item) => item.category === "facts"), false);
+
+const retest = compareRetest(pair.v1, pair.v2, { materialsSame: true });
+assert.equal(retest.ruleVersion, "qa-check-1");
+assert.equal(retest.materialsSame, true);
+assert.equal(retest.idsMatch, true);
+assert.deepEqual(retest.missing, []);
+assert.deepEqual(retest.added, []);
+assert.ok(retest.resolved.length > 0);
+assert.ok(retest.rows.every((row) => ["resolved", "still", "introduced", "incomparable", "unchanged", "missing", "added"].includes(row.state)));
+const incomparable = compareRetest(pair.v1, pair.v2, { materialsSame: false, selectedIds: ["R25"] });
+assert.equal(incomparable.rows[0].state, "incomparable");
+assert.ok(Array.isArray(retest.still) && Array.isArray(retest.introduced) && Array.isArray(retest.incomparable));
+
+const zoneBoard = buildBoard({ evaluation: pair.v1, lang: "zh", fictional: true });
+assert.ok(zoneBoard.zones.uncovered.some((group) => group.id === "tools"));
+assert.ok(groupsForFilter(zoneBoard.groups, "issues").every((group) => group.zone === "hit"));
+assert.equal(groupsForFilter(zoneBoard.groups, "issues").some((group) => group.id === "tools"), false);
+assert.ok(zoneBoard.ruleHitCount > zoneBoard.affectedRecordCount);
+assert.equal(zoneBoard.issueCount, zoneBoard.affectedRecordCount);
+for (const id of ["R01", "R02", "R10", "R12", "R15", "R19", "R21", "R23"]) {
+  assert.equal(focusTarget(zoneBoard, id)?.kind, "passed", id);
+}
+assert.equal(focusTarget(zoneBoard, "R25")?.kind, "group");
+assert.ok(draftHits("后面建议购买。", pair.v1.rules).includes("建议购买"));
+for (const group of [...zoneBoard.zones.hit, ...zoneBoard.zones.review]) {
+  for (const row of group.records) assert.equal(row.draftOk, true, `${group.id}`);
+}
+const markdown = boardToMarkdown(zoneBoard);
+const csv = boardToCsv(zoneBoard);
+for (const needle of ["规则问题", "人工复核", "本次未覆盖", "受影响记录数", "规则命中数"]) {
+  assert.ok(markdown.includes(needle), needle);
+  assert.ok(csv.includes(needle), needle);
+}
 
 console.log(
   `ok sample v1 fail=${pair.v1.summary.fail} verified=${pair.v1.summary.verifiedFindings} mean=${pair.v1.summary.mean} v2mean=${pair.v2.summary.mean}`,

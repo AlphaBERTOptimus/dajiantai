@@ -42,15 +42,14 @@ if (!homeText.includes("即将开放")) errors.push("missing locked button");
 if (homeText.includes("预约" + "咨询")) errors.push("consult CTA present");
 if ((await overflow()) > 1) errors.push(`home 1280 overflow ${await overflow()}`);
 
-await page.evaluate(() => {
-  [...document.querySelectorAll("button")].find((el) => el.textContent.includes("即将开放"))?.click();
-});
 const afterPay = await page.evaluate(() => ({
   href: location.href,
   live: document.getElementById("pay-live")?.textContent || "",
+  lockedButtons: [...document.querySelectorAll("button")].filter((el) => el.textContent.includes("即将开放")).length,
 }));
-if (!afterPay.live.includes("即将开放")) errors.push("pay button did not explain itself");
-if (afterPay.href.includes("checkout") || afterPay.href.includes("pay")) errors.push("pay button navigated");
+if (!afterPay.live.includes("即将开放")) errors.push("planned price did not explain itself");
+if (afterPay.lockedButtons) errors.push("planned price is still a button");
+if (afterPay.href.includes("checkout") || afterPay.href.includes("pay")) errors.push("pay control navigated");
 
 await page.goto(`${base}/#sample`, { waitUntil: "networkidle0" });
 await page.waitForSelector("[data-ready='report']");

@@ -130,14 +130,8 @@ function render() {
   const main = h("main", { id: "main" });
   const footer = h("footer", { class: "site-footer" }, [
     h("div", { class: "wrap footer-grid" }, [
+      h("div", {}, [h("p", { class: "founder-name", text: BRAND.name[state.lang] }), h("p", { text: t("footer.legal") })]),
       h("div", {}, [
-        h("p", { class: "founder-name", text: BRAND.name[state.lang] }),
-        h("p", { text: "Flora Huang" }),
-        h("p", { text: t("founder.bio") }),
-        h("p", { text: t("founder.note") }),
-      ]),
-      h("div", {}, [
-        h("p", { text: t("footer.legal") }),
         h("p", { text: t("footer.privacy") }),
         h("a", { href: pageHref(state.lang, "#top"), text: t("footer.top") }),
       ]),
