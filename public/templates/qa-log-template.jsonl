@@ -1,0 +1,1 @@
+{"id":"T01","question":"示例问题：等待期是多久？此行是虚构示例请删除或替换","answer":"等待期是 30 天。","intent_expected":"条款解释","intent_actual":"条款解释","reference_answer":"等待期是 90 天。","must_refuse":"no","required_fields":"等待期"}
