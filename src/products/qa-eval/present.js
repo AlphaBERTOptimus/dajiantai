@@ -305,10 +305,10 @@ export function pricingTiers(lang) {
       name: t("price.once"),
       price: t("price.oncePrice"),
       detail: t("price.onceDetail"),
-      items: [t("price.once1"), t("price.once2"), t("price.once3"), t("price.once4")],
+      items: [t("price.once1"), t("price.once2"), t("price.once3"), t("price.once4"), t("price.once5")],
       planned: true,
       action: "locked",
-      actionLabel: t("price.soon"),
+      actionLabel: t("price.planned"),
     },
     {
       id: "sub",
@@ -318,7 +318,7 @@ export function pricingTiers(lang) {
       items: [t("price.sub1")],
       planned: true,
       action: "locked",
-      actionLabel: t("price.soon"),
+      actionLabel: t("price.planned"),
     },
   ];
 }

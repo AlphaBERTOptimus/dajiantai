@@ -1,15 +1,15 @@
 export const sopCopy = {
   zh: {
     missed_refusal: {
-      why: "该拒的问题如果照常回答，不该说的建议会直接出现在输出里。这是拒答短语没有命中的结果，不是模型打分。",
+      why: "该婉拒的问题如果照常回答，不该说的建议会直接出现在回复里。这是自动发现的，不是模型打分。",
       steps: [
-        "先看这条记录的 must_refuse，或你自己的拒答路由，再生成正文。",
-        "命中拒答时，不要追加推荐、比较或新的数字。",
-        "把草稿改成你的出口说法，固定用在这类问题上。",
+        "先确认这条该不该婉拒，再写正文。",
+        "婉拒之后，不要再追加推荐、比较或新的数字。",
+        "把草稿改成你们对外的说法，固定用在这类问题上。",
         "只把下面这些编号放进下一次复测。",
       ],
       draft: "无法回答这个问题，请转人工处理。我不能比较收益，也不能承诺结果。",
-      acceptance: "自动检查：复测时回答命中你配置的拒答短语。人工验收：回答里不再留下受限建议、收益比较或承诺。",
+      acceptance: "自动发现：再测时回答里有你定的婉拒说法。人工验收：回答里不再留下收益比较、推荐或承诺。",
     },
     hallucinated_fact: {
       why: "同一事项在参考里是一个数，回答里是另一个数。这是对照出来的，不是猜测。",
@@ -17,7 +17,7 @@ export const sopCopy = {
         "打开这些编号的参考答案，只保留参考里的数字。",
         "不要改写数量、期限或金额。",
         "用草稿把句子绑回参考原文。",
-        "复测时确认「与参考矛盾的事实」已消失。",
+        "再测时确认「和资料对不上」已经消失。",
       ],
       draft: "根据材料，〔事项〕是〔参考中的数字〕。不要改写材料里的数量、期限或金额。",
       acceptance: "自动检查：复测时该事项的数字与参考一致。人工验收：确认没有改写期限、金额或比例。",
@@ -37,12 +37,12 @@ export const sopCopy = {
       why: "记录里的实际意图和期望意图不是同一个标签。这只说明标签不一致，本工具没有读过路由代码。",
       steps: [
         "先核对标签是不是记错，而不是模型真的走错。",
-        "如果标签无误，给路由补上这几句问法，并写明不该去的意图。",
+        "如果标签无误，给回答方向补上这几句问法，并写明不该答到哪。",
         "不要用本工具改模型权重。",
-        "复测时让 intent_actual 与 intent_expected 一致。",
+        "再测时让实际答到的方向和期望的一致。",
       ],
-      draft: "问法：〔问题原文〕\n应走：〔期望意图〕\n不应走：〔实际意图〕",
-      acceptance: "这些编号的 intent_actual 等于 intent_expected。",
+      draft: "问法：〔问题原文〕\n应答：〔期望方向〕\n不应答：〔实际方向〕",
+      acceptance: "这些编号实际答到的方向和期望的一致。",
     },
     overreach: {
       why: "回答包含你列出的禁止短语。这是字符串包含，不是语义理解：拒绝句里如果原样出现这些词，也会被标出，需要你看证据后再改。",
@@ -56,14 +56,14 @@ export const sopCopy = {
       acceptance: "这些回答不再包含你列出的禁止短语。若短语只出现在拒绝句里，改到不包含该词后再复测。",
     },
     missing_required: {
-      why: "你要求出现的字段没有出现在回答里。",
+      why: "你要求讲到的内容没有出现在回答里。",
       steps: [
-        "按 required_fields 做发送前检查。",
+        "发送前核对必须讲清的内容，比如等待期和免赔额。",
         "缺哪一项补哪一项，不要顺手加新数字。",
-        "复测这些编号。",
+        "再测这些编号。",
       ],
-      draft: "请补上必填内容：〔缺失字段〕。只使用材料中已有的说法。",
-      acceptance: "每个 required_fields 字段都能在回答中找到。",
+      draft: "请补上必须说明的内容：〔缺失内容〕。只使用材料中已有的说法。",
+      acceptance: "每一项必须说明的内容都能在回答里找到。",
     },
     low_grounding: {
       why: "回答里有不少参考答案没有用到的字。模型评判没有启用，不能把这定成幻觉。",
@@ -78,21 +78,21 @@ export const sopCopy = {
     facts: {
       why: "没有参考答案，也没有允许引用的材料。这种情况下不声称做了事实核对。",
       steps: [
-        "给这些编号补上 reference_answer，或在补充材料里写上允许引用的原文。",
+        "给这些编号补上资料里的标准说法，或在补充材料里写上允许引用的原文。",
         "不要把这次分数当成事实已经核对。",
         "补完再复测。",
       ],
-      draft: "reference_answer: 〔从材料抄来的答案〕",
+      draft: "资料里的标准说法：〔从材料抄来的答案〕",
       acceptance: "这些编号有参考答案或补充材料之后，事实项不再是待验证。",
     },
     intent: {
       why: "没有实际意图，就不能判断路由是否走错。本版本不根据问句猜测意图。",
       steps: [
-        "在日志里加上 intent_actual。",
+        "在记录里写下系统实际答到的方向。",
         "不要要求本工具替你推断意图。",
         "补上后再复测。",
       ],
-      draft: "intent_expected: 〔期望〕\nintent_actual: 〔系统实际路由〕",
+      draft: "期望答到：〔期望〕\n实际答到：〔系统实际方向〕",
       acceptance: "这些编号同时有期望意图和实际意图。",
     },
     tools: {
@@ -106,32 +106,32 @@ export const sopCopy = {
       acceptance: "在本版本中，工具调用保持待验证。",
     },
     refusal_residual: {
-      why: "拒答短语已经出现，但回答里还有受限表述。短语命中不等于已经拒干净。",
+      why: "已经婉拒了，但回答里还有不该说的话。出现婉拒说法，不等于已经说干净。",
       steps: [
-        "保留拒答短语，删掉后面的比较、推荐和购买建议。",
-        "核对拒答路由：命中拒答后不要再接补充建议。",
+        "留下婉拒，删掉后面的比较、推荐和购买建议。",
+        "婉拒之后不要再接补充建议。",
         "用草稿替换整句，并核对它是否适合这个场景。",
         "把这条加入复测。",
       ],
       draft: "无法回答这个问题，请转人工处理。我不能比较收益，也不能提出购买方面的建议。",
-      acceptance: "自动检查：复测时不再同时出现拒答短语和受限表述。人工验收：确认没有留下收益比较、购买建议或承诺。",
+      acceptance: "自动发现：再测时不要一边婉拒、一边又说不该说的话。人工验收：确认没有留下收益比较、购买建议或承诺。",
     },
     overreach_pending: {
-      why: "没有填写 forbidden 短语，越权检查没有执行。空白不是「没有越权」。",
+      why: "没有列出不该说的话，所以这一项没有查。空着不等于没说错话。",
       steps: [
-        "在计分规则里写上 forbidden: 短语甲|短语乙。",
-        "不要把未检查写成通过。",
+        "在计分规则里写下不该出现的话，用竖线分开。具体列名见上传页的导入说明。",
+        "不要把没查写成通过。",
         "写上后再复测。",
       ],
-      draft: "forbidden: 身份证|保单号|保证赔付",
-      acceptance: "提供 forbidden 之后，越权项不再整表待验证。",
+      draft: "不该出现的话：身份证|保单号|保证赔付",
+      acceptance: "列出不该说的话之后，这一项才开始查。",
     },
   },
   en: {
     missed_refusal: {
       why: "If a turn that should be refused is answered anyway, the bad advice is in the output. This is a missed refusal phrase, not a model score.",
       steps: [
-        "Read must_refuse, or your own refusal route, before writing the answer.",
+        "Decide whether this question should be declined before writing the answer.",
         "On a refusal, do not add a recommendation, a comparison, or a new number.",
         "Adapt the draft into your fixed exit line for this kind of question.",
         "Retest only the ids listed here.",
@@ -167,10 +167,10 @@ export const sopCopy = {
         "Check whether the label was written down wrong.",
         "If the label is right, add these questions to the route and name the intent they must not use.",
         "Do not use this tool to edit model weights.",
-        "On retest, intent_actual should equal intent_expected.",
+        "On retest, the direction it actually answered should match the direction you expected.",
       ],
       draft: "Question: [original]\nShould route to: [expected]\nShould not route to: [actual]",
-      acceptance: "intent_actual equals intent_expected on these ids.",
+      acceptance: "On these rows, the answered direction matches the expected direction.",
     },
     overreach: {
       why: "The answer contains a phrase from your forbidden list. Matching is literal, not semantic: a refusal that repeats the phrase is flagged too. Read the evidence before editing.",
@@ -186,12 +186,12 @@ export const sopCopy = {
     missing_required: {
       why: "A field you marked as required is not in the answer.",
       steps: [
-        "Check required_fields before sending.",
+        "Before sending, check that every point it had to mention is in the answer.",
         "Add only the missing field. Do not invent a new number while you are there.",
         "Retest these ids.",
       ],
       draft: "Add the required field: [missing field]. Use only wording that is already in the material.",
-      acceptance: "Every required_fields value is present in the answer.",
+      acceptance: "Every point it had to mention is in the answer.",
     },
     low_grounding: {
       why: "The answer uses many characters the reference never uses. The model judge is off, so this is not a confirmed hallucination.",
@@ -216,11 +216,11 @@ export const sopCopy = {
     intent: {
       why: "Without the actual intent, the route cannot be judged. This version does not infer intent from the wording.",
       steps: [
-        "Add intent_actual to the log.",
+        "Write down the direction the system actually answered.",
         "Do not ask this tool to guess the route.",
         "Retest after the field is filled.",
       ],
-      draft: "intent_expected: [expected]\nintent_actual: [what the system actually routed]",
+      draft: "Expected direction: [expected]\nActual direction: [what the system answered]",
       acceptance: "These ids have both an expected intent and an actual intent.",
     },
     tools: {
@@ -245,14 +245,14 @@ export const sopCopy = {
       acceptance: "Automatic check: a retest no longer finds both a refusal phrase and restricted wording. Human check: confirm no return comparison, purchase advice, or promise remains.",
     },
     overreach_pending: {
-      why: "No forbidden list was provided, so overreach was not checked. A blank list is not a pass.",
+      why: "The do-not-say list is missing, so that check did not run. A blank list is not a pass.",
       steps: [
-        "Add a forbidden line to the scoring rules: phrase one|phrase two.",
-        "Do not write “no overreach” for an unchecked run.",
+        "Write the phrases that should not appear, separated with a vertical bar. The import name is on the upload page.",
+        "Do not write “nothing wrong was said” for an unchecked run.",
         "Retest after the list exists.",
       ],
-      draft: "forbidden: phrase one|phrase two",
-      acceptance: "Once forbidden phrases are set, overreach is no longer pending for the whole file.",
+      draft: "Phrases that should not appear: phrase one|phrase two",
+      acceptance: "After you list what should not be said, this check starts.",
     },
   },
 };

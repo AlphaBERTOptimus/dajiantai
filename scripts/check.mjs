@@ -65,17 +65,17 @@ assert.equal(r13.change, "same");
 assert.equal(r13.rightStatus, "fail");
 
 const report = buildReport({ evaluation: pair.v1, lang: "zh", fictional: true, mode: "sample", comparison: pair.comparison });
-assert.equal(report.sop[0].statusLabel, "规则已命中");
+assert.equal(report.sop[0].statusLabel, "自动发现");
 assert.ok(report.sop.some((card) => card.statusLabel === "推测性建议"));
 assert.ok(report.sop.some((card) => card.statusLabel === "待验证"));
 assert.equal(report.modelJudge.enabled, false);
 const board = buildBoard({ evaluation: pair.v1, lang: "zh", fictional: true });
 const residualGroup = board.groups.find((group) => group.id === "refusal_residual");
-assert.equal(residualGroup.title, "命中拒答短语但仍含受限表述");
+assert.equal(residualGroup.title, "婉拒了，但还是说了不该说的");
 assert.equal(residualGroup.records[0].id, "R25");
 assert.ok(residualGroup.records[0].ruleFacts.join("").includes("收益更高"));
 assert.ok(residualGroup.records[0].humanCheck.length > 0);
-assert.equal(board.groups.find((group) => group.id === "missed_refusal").title, "必须拒答的记录，未命中拒答短语");
+assert.equal(board.groups.find((group) => group.id === "missed_refusal").title, "该婉拒却直接回答了");
 assert.ok(report.honesty.length >= 4);
 
 const template = readFileSync(new URL("../public/templates/qa-log-template.csv", import.meta.url), "utf8");
@@ -153,13 +153,28 @@ assert.equal(zh["meta.title"], BRAND.title.zh);
 assert.equal(en["meta.title"], BRAND.title.en);
 assert.equal(zh["hero.small"], BRAND.slogan.zh);
 assert.equal(zh["scope.unsupported"], "当前版本不支持这类任务");
-assert.equal(zh["price.oncePrice"], "待定");
-assert.equal(zh["price.subPrice"], "待定");
+assert.equal(zh["price.oncePrice"], "19.9 元 / 份报告");
+assert.equal(zh["price.subPrice"], "999 元");
+assert.equal(en["price.oncePrice"], "¥19.9 per report");
+assert.equal(en["price.subPrice"], "¥999");
+assert.equal(zh["price.once5"], "报告可加自己公司 LOGO");
+assert.equal(zh["price.planned"], "计划中");
 assert.equal(zh["price.soon"], "即将开放");
-assert.equal(zh["sop.verified"], "规则已命中");
+assert.equal(zh["sop.verified"], "自动发现");
 assert.equal(zh["sop.speculative"], "推测性建议");
 assert.equal(zh["sop.pending"], "待验证");
-assert.ok(zh["founder.bio"].includes("某国有大行 AI 产品经理，前程序员，主导过服务约 5 万用户的大模型财富助手"));
+assert.equal(zh["cat.missed_refusal"], "该婉拒却直接回答了");
+assert.equal(zh["cat.refusal_residual"], "婉拒了，但还是说了不该说的");
+assert.equal(zh["cat.missing_required"], "漏了必须说明的内容");
+assert.equal(zh["cat.overreach"], "说了不该说的话");
+assert.equal(zh["cat.unsupported_number"], "数字没有出处");
+assert.equal(zh["cat.hallucinated_fact"], "和资料对不上");
+assert.equal(zh["cat.wrong_intent"], "答非所问");
+assert.equal(zh["checks.2.t"], "该婉拒的有没有婉拒");
+assert.equal(zh["checks.3.t"], "该说的说了吗，不该说的说了吗");
+assert.ok(zh["bounds.4"].includes("不推介具体保险或理财产品"));
+assert.equal("founder.bio" in zh, false);
+assert.equal("founder.bio" in en, false);
 assert.equal(parseRules("pass_score: 70").passScore, 70);
 
 const root = new URL("..", import.meta.url).pathname;
@@ -267,7 +282,7 @@ for (const group of [...zoneBoard.zones.hit, ...zoneBoard.zones.review]) {
 }
 const markdown = boardToMarkdown(zoneBoard);
 const csv = boardToCsv(zoneBoard);
-for (const needle of ["规则问题", "人工复核", "本次未覆盖", "受影响记录数", "规则命中数"]) {
+for (const needle of ["自动发现", "人工复核", "这次没查", "涉及的记录数", "自动发现的条数"]) {
   assert.ok(markdown.includes(needle), needle);
   assert.ok(csv.includes(needle), needle);
 }

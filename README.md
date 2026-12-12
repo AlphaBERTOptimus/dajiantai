@@ -55,8 +55,8 @@ Other task types, including load tests, certificates, algorithm filing, and call
 
 ## What is not real
 
-- Per-run and subscription prices say 待定. They are not quotes.
-- Buttons labeled 即将开放 do not open payment and do not create an order.
+- Individual is ¥19.9 per report and team is ¥999. Neither can be bought. The period for the team price is not monthly or yearly.
+- Planned items do not open payment and do not create an order.
 - There is no saved history, batch run, account, or downloadable paid report pack.
 - There is no model judge and no tool-call review.
 - The sample numbers are a fictional log scored by these rules. They are not a client result, a certificate, or an accuracy promise.

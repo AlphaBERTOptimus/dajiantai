@@ -119,14 +119,6 @@ export function renderHome(main, ctx) {
         ),
       ]),
     ]),
-    h("section", { class: "section founder", id: "founder" }, [
-      h("div", { class: "wrap narrow" }, [
-        h("p", { class: "kicker", text: t("founder.kicker") }),
-        h("p", { class: "founder-name", text: "Flora Huang" }),
-        h("p", { class: "founder-bio", text: t("founder.bio") }),
-        h("p", { text: t("founder.note") }),
-      ]),
-    ]),
   );
   main.dataset.view = "home";
   main.dataset.ready = "1";

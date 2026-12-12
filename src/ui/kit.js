@@ -321,7 +321,7 @@ export function renderSampleCard(row, labels, { href, onRetest }) {
   ]);
 }
 
-export function renderBoard(container, board, ui, labels, handlers) {
+export function renderBoard(container, board, ui, labels, handlers, retestNode = null) {
   const filter = ui.filter || "issues";
   const groups = groupsForFilter(board.groups, filter);
   const opened = findOpen(groups, filter === "issues" || ui.openPassed ? board.passed : [], ui);
@@ -391,7 +391,10 @@ export function renderBoard(container, board, ui, labels, handlers) {
             text: labels.back,
             onclick: () => handlers.closeDetail?.(),
           }),
-          opened ? renderDetail(opened.row, labels, handlers) : h("p", { class: "help", text: labels.pick }),
+          retestNode ? h("div", { class: "retest-slot" }, [retestNode]) : null,
+          h("div", { class: "detail-body" }, [
+            opened ? renderDetail(opened.row, labels, handlers) : h("p", { class: "help pick-hint", text: labels.pick }),
+          ]),
         ]),
       ]),
     ]),

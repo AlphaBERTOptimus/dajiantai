@@ -156,9 +156,9 @@ export function renderWorkspace(main, ctx, view) {
           paint();
         },
         retestHas: (id) => ctx.board.retest.has(id),
-      });
+      }, renderRetest());
     };
-    progressHost.replaceChildren(renderRetest());
+    progressHost.replaceChildren();
     paint();
     if (scroll) resultHost.scrollIntoView({ block: "start" });
     if (ctx.focus) {

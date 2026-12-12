@@ -38,11 +38,13 @@ if (!homeText.includes("不自动修改智能体")) errors.push("missing limits 
 if (homeText.includes("输出" + "对照")) errors.push("old brand still visible");
 if (!homeText.includes("CSV / JSONL")) errors.push("missing limits");
 if (!homeText.includes("一条记录怎么走完")) errors.push("missing walkthrough");
-if (!homeText.includes("Flora Huang")) errors.push("missing founder name");
-if (!homeText.includes("某国有大行 AI 产品经理，前程序员，主导过服务约 5 万用户的大模型财富助手")) errors.push("missing bio");
+if (homeText.includes("Flora Huang")) errors.push("founder name still visible");
+if (homeText.includes("谁做的这个工具")) errors.push("founder section still visible");
 if (!homeText.includes("不调用模型评分")) errors.push("missing model-judge state");
-if (!homeText.includes("待定")) errors.push("missing price placeholder");
-if (!homeText.includes("即将开放")) errors.push("missing locked button");
+if (!homeText.includes("19.9 元 / 份报告")) errors.push("missing individual price");
+if (!homeText.includes("999 元")) errors.push("missing team price");
+if (homeText.includes("待定")) errors.push("price still says 待定");
+if (!homeText.includes("计划中")) errors.push("missing planned state");
 if (homeText.includes("预约" + "咨询")) errors.push("consult CTA present");
 if ((await overflow()) > 1) errors.push(`home 1280 overflow ${await overflow()}`);
 
@@ -58,7 +60,7 @@ if (afterPay.href.includes("checkout") || afterPay.href.includes("pay")) errors.
 await page.goto(`${base}/#sample`, { waitUntil: "networkidle0" });
 await page.waitForSelector("[data-ready='report']");
 const reportText = await page.evaluate(() => document.body.innerText);
-for (const needle of ["检查完成", "规则问题", "人工复核", "本次未覆盖", "规则已命中", "受影响记录数", "规则命中数", "必须拒答的记录，未命中拒答短语", "命中拒答短语但仍含受限表述", "导出修复清单"]) {
+for (const needle of ["检查完成", "自动发现", "人工复核", "这次没查", "涉及的记录数", "自动发现的条数", "该婉拒却直接回答了", "婉拒了，但还是说了不该说的", "导出修复清单"]) {
   if (!reportText.includes(needle)) errors.push(`report missing ${needle}`);
 }
 
@@ -76,7 +78,7 @@ if (!enDetail.includes("Evidence")) errors.push("english detail missing");
 await page.goto(`${base}/#case`, { waitUntil: "networkidle0" });
 await page.waitForSelector("[data-record='R25']");
 const detail = await page.evaluate(() => document.querySelector("[data-record='R25']").innerText);
-for (const part of ["问题证据", "原问题", "实际回答", "参考要求", "命中的规则", "当前规则能确认的事实", "仍需判断的业务问题", "处理方式", "修改步骤", "需核对适用性", "自动检查", "人工验收", "加入复测", "收益更高"]) {
+for (const part of ["问题证据", "原问题", "实际回答", "参考要求", "自动发现了什么", "当前规则能确认的事实", "仍需判断的业务问题", "处理方式", "修改步骤", "需核对适用性", "自动发现", "人工验收", "加入复测", "收益更高"]) {
   if (!detail.includes(part)) errors.push(`detail missing ${part}`);
 }
 
@@ -100,7 +102,7 @@ await page.type("#purpose", "内部问答，只根据材料解释条件。");
 await page.click("#trial-form button[type=submit]");
 await page.waitForSelector("[data-ready='report']");
 const trialText = await page.evaluate(() => document.body.innerText);
-if (!trialText.includes("与参考矛盾的事实")) errors.push("trial did not compute a contradiction");
+if (!trialText.includes("和资料对不上")) errors.push("trial did not compute a contradiction");
 if (trialText.includes("范围：虚构示例")) errors.push("trial labeled as the built-in sample");
 
 await page.$eval("#purpose", (el) => {

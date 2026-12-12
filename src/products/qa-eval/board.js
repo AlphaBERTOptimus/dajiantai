@@ -372,7 +372,7 @@ export function boardToMarkdown(board) {
 
 export function boardToCsv(board) {
   const esc = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
-  const header = ["zone", "group", "id", "question", "answer", "reference", "rule_facts", "business", "steps", "draft", "auto_check", "human_check"];
+  const header = ["分区", "哪一类", "编号", "问题", "实际回答", "资料里怎么写", "自动发现了什么", "还要人看什么", "处理步骤", "修改草稿", "自动再查", "人工验收"];
   const lines = [header.join(",")];
   lines.push(["count", "affected", board.affectedRecordCount, board.countLine?.affected || "", "", "", "", "", "", "", "", ""].map(esc).join(","));
   lines.push(["count", "hits", board.ruleHitCount, board.countLine?.hits || "", "", "", "", "", "", "", "", ""].map(esc).join(","));
