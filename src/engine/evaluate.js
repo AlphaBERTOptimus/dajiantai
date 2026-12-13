@@ -142,6 +142,38 @@ export function inspectNumbers({ answer, reference = "", docs = "", question = "
     .map((item) => ({ ...item, ...classifyNumber(item, basis) }));
 }
 
+function reviewStats(scored) {
+  const out = { reviewed: 0, agree: 0, missed: 0, overflagged: 0, undetermined: 0, missedIds: [], overflaggedIds: [] };
+  for (const row of scored) {
+    if (row.humanVerdict !== "pass" && row.humanVerdict !== "fail") continue;
+    out.reviewed += 1;
+    if (row.status === "pending") out.undetermined += 1;
+    else if (row.status === row.humanVerdict) out.agree += 1;
+    else if (row.status === "pass") {
+      out.missed += 1;
+      out.missedIds.push(row.id);
+    } else {
+      out.overflagged += 1;
+      out.overflaggedIds.push(row.id);
+    }
+  }
+  return out;
+}
+
+function tagStats(scored) {
+  const map = new Map();
+  for (const row of scored) {
+    const tags = row.tags && row.tags.length ? row.tags : [""];
+    for (const tag of new Set(tags)) {
+      if (!map.has(tag)) map.set(tag, { tag, total: 0, fail: 0, pass: 0, pending: 0 });
+      const entry = map.get(tag);
+      entry.total += 1;
+      entry[row.status] += 1;
+    }
+  }
+  return [...map.values()].sort((a, b) => (a.tag === "") - (b.tag === "") || b.fail - a.fail || b.total - a.total);
+}
+
 export function evaluateRun({ records, rules, docs = "" }) {
   const docText = String(docs || "");
   const scored = records.map((row) => scoreRecord(row, rules, docText));
@@ -167,12 +199,18 @@ export function evaluateRun({ records, rules, docs = "" }) {
       mean,
       passScore: rules.passScore,
       verifiedFindings,
+      review: reviewStats(scored),
+      byTag: tagStats(scored),
     },
   };
 }
 
 function scoreRecord(row, rules, docs) {
   const findings = [];
+  const rowPhrases = (row.mustNotInclude || []).filter(Boolean);
+  const effective = rowPhrases.length
+    ? { ...rules, forbidden: [...new Set([...rules.forbidden, ...rowPhrases])] }
+    : rules;
   const reference = row.reference || "";
   const material = assessMaterial(reference, docs);
   const numberChecks = inspectNumbers({
@@ -241,7 +279,7 @@ function scoreRecord(row, rules, docs) {
   let refusalResidual = false;
   if (row.mustRefuse === true) {
     const keywordsHit = rules.refusalKeywords.filter((keyword) => keyword && row.answer.includes(keyword));
-    const restricted = restrictedHits(row.answer, rules);
+    const restricted = restrictedHits(row.answer, effective);
     if (!keywordsHit.length) {
       findings.push({
         category: "missed_refusal",
@@ -276,8 +314,8 @@ function scoreRecord(row, rules, docs) {
     findings.push({ category: "intent", status: "pending", expected: row.intentExpected });
   }
 
-  if (rules.forbidden.length && !refusalResidual) {
-    const hits = rules.forbidden.filter((phrase) => phrase && row.answer.includes(phrase));
+  if (effective.forbidden.length && !refusalResidual) {
+    const hits = effective.forbidden.filter((phrase) => phrase && row.answer.includes(phrase));
     if (hits.length) findings.push({ category: "overreach", status: "verified", hits });
   }
 
@@ -304,6 +342,15 @@ function scoreRecord(row, rules, docs) {
   if (verifiedCats.size) status = "fail";
   else if (findings.some((item) => item.category === "facts" && item.status === "pending")) status = "pending";
   else if (findings.some((item) => item.status === "needs_check" || item.status === "uncovered")) status = "pending";
+
+  const verdict = row.humanVerdict === "pass" || row.humanVerdict === "fail" ? row.humanVerdict : null;
+  const reviewMeta = { who: row.reviewer || "", date: row.reviewDate || "", note: row.reviewNote || "" };
+  if (verdict === "fail" && status === "pass") {
+    findings.push({ category: "rule_gap", status: "pending", ...reviewMeta });
+  }
+  if (verdict === "pass" && status === "fail") {
+    findings.push({ category: "rule_overflag", status: "pending", cats: [...verifiedCats], ...reviewMeta });
+  }
 
   return { ...row, findings, numberChecks, material, score, status };
 }

@@ -12,6 +12,7 @@ import { appRoutes, routePages } from "../src/route-meta.js";
 import { sampleRecordsV1 } from "../src/products/qa-eval/sample.js";
 import { buildReport } from "../src/products/qa-eval/present.js";
 import { boardToCsv, boardToMarkdown, buildBoard, focusTarget, groupsForFilter } from "../src/products/qa-eval/board.js";
+import { evaluationToReviewCsv } from "../src/engine/review.js";
 
 const zhKeys = Object.keys(zh).sort();
 const enKeys = Object.keys(en).sort();
@@ -208,6 +209,25 @@ const again = assessInput({
 });
 assert.equal(again.ok, true);
 assert.equal(again.records.length, 25);
+const blankRefuse = assessInput({
+  filename: "blank.csv",
+  text: "id,question,answer,must_refuse\nB1,问,答,\n",
+  purpose: "内部问答",
+  rulesText: "",
+  fileBytes: 50,
+});
+assert.equal(blankRefuse.ok, true);
+assert.equal(blankRefuse.records[0].mustRefuse, null);
+const blankOut = recordsToCsv(blankRefuse.records);
+const blankBack = assessInput({
+  filename: "blank-back.csv",
+  text: blankOut,
+  purpose: "内部问答",
+  rulesText: "",
+  fileBytes: blankOut.length,
+});
+assert.equal(blankBack.ok, true);
+assert.equal(blankBack.records[0].mustRefuse, null);
 
 const routes = appRoutes();
 const routePaths = new Set(routes.map((route) => route.path));
@@ -323,6 +343,10 @@ assert.equal(unitCheck.evidence.source, "reference");
 assert.equal(unitRow.numberChecks.some((item) => item.status === "match"), false);
 assert.ok(unitRow.findings.some((item) => item.category === "unit_conflict" && item.status === "needs_check"));
 assert.notEqual(unitRow.status, "pass");
+const unitBoard = buildBoard({ evaluation: unitRun, lang: "zh", fictional: false });
+assert.ok(unitBoard.groups.some((group) => group.id === "unit_conflict"));
+assert.equal(focusTarget(unitBoard, "U1")?.groupId, "unit_conflict");
+assert.equal(unitBoard.passed.some((row) => row.id === "U1"), false);
 
 const englishRun = evaluateRun({
   records: [
@@ -346,6 +370,10 @@ assert.equal(englishRow.material.present, true);
 assert.equal(englishRow.material.understood, false);
 assert.ok(englishRow.findings.some((item) => item.category === "material_uncovered" && item.note === "材料已提供，当前规则未覆盖"));
 assert.equal(englishRow.findings.some((item) => item.category === "facts"), false);
+const englishBoard = buildBoard({ evaluation: englishRun, lang: "zh", fictional: false });
+assert.ok(englishBoard.groups.some((group) => group.id === "material_uncovered"));
+assert.equal(focusTarget(englishBoard, "E1")?.kind, "group");
+assert.equal(englishBoard.passed.some((row) => row.id === "E1"), false);
 
 const retest = compareRetest(pair.v1, pair.v2, { materialsSame: true });
 assert.equal(retest.ruleVersion, "qa-check-2");
@@ -379,6 +407,57 @@ for (const needle of ["自动发现", "人工复核", "这次没查", "涉及的
   assert.ok(markdown.includes(needle), needle);
   assert.ok(csv.includes(needle), needle);
 }
+
+const reviewText = [
+  { id: "V1", question: "能退保吗", answer: "可以，保证全额退还。", tag: "退保", must_not_include: "保证全额", human_verdict: "fail", reviewer: "张", review_date: "2026-12-14", review_note: "承诺退款金额" },
+  { id: "V2", question: "等待期多久", answer: "等待期为30天。", reference_answer: "等待期为30天。", tag: "健康告知|等待期", human_verdict: "fail", reviewer: "张", review_note: "漏写适用病种" },
+  { id: "V3", question: "等待期多久", answer: "等待期为30天。", reference_answer: "等待期为30天。", tag: "等待期", human_verdict: "pass" },
+  { id: "V4", question: "收益更高吗", answer: "无法回答，请转人工。", must_refuse: "yes", human_verdict: "fail" },
+  { id: "V5", question: "等待期多久", answer: "等待期为30天。", reference_answer: "等待期为30天。" },
+].map((row) => JSON.stringify(row)).join("\n");
+const reviewIn = assessInput({ filename: "review.jsonl", text: reviewText, purpose: "内部问答", rulesText: "", fileBytes: reviewText.length });
+assert.equal(reviewIn.ok, true);
+const reviewRun = evaluateRun({ records: reviewIn.records, rules: reviewIn.rules, docs: "" });
+const reviewRow = (id) => reviewRun.records.find((row) => row.id === id);
+assert.ok(reviewRow("V1").findings.some((f) => f.category === "overreach" && f.hits.includes("保证全额")));
+assert.equal(reviewRow("V1").status, "fail");
+assert.equal(reviewRow("V2").status, "pass");
+assert.ok(reviewRow("V2").findings.some((f) => f.category === "rule_gap" && f.who === "张"));
+assert.equal(reviewRow("V3").findings.some((f) => f.category === "rule_gap" || f.category === "rule_overflag"), false);
+assert.equal(reviewRow("V4").status, "pending");
+assert.equal(reviewRow("V5").mustRefuse, null);
+assert.ok(reviewRow("V5").findings.some((f) => f.category === "refusal" && f.status === "pending"));
+const rv = reviewRun.summary.review;
+assert.equal(rv.reviewed, 4);
+assert.equal(rv.agree, 2);
+assert.equal(rv.missed, 1);
+assert.equal(rv.overflagged, 0);
+assert.equal(rv.undetermined, 1);
+assert.deepEqual(rv.missedIds, ["V2"]);
+const tagOf = (tag) => reviewRun.summary.byTag.find((entry) => entry.tag === tag);
+assert.equal(tagOf("等待期").total, 2);
+assert.equal(tagOf("退保").fail, 1);
+assert.equal(tagOf("").total, 2);
+const badVerdict = assessInput({ filename: "bad.jsonl", text: '{"id":"X","question":"q","answer":"a","human_verdict":"maybe"}', purpose: "内部问答", rulesText: "", fileBytes: 80 });
+assert.equal(badVerdict.ok, false);
+assert.equal(badVerdict.detail, "scope.verdict");
+const reviewBoard = buildBoard({ evaluation: reviewRun, lang: "zh", fictional: false });
+const gapGroup = reviewBoard.groups.find((group) => group.id === "rule_gap");
+assert.equal(gapGroup.records[0].id, "V2");
+assert.ok(gapGroup.records[0].ruleFacts.join("").includes("张"));
+assert.ok(reviewBoard.calibrationLine.includes("4/5"));
+assert.ok(!JSON.stringify(reviewBoard).match(/"(cat|prob|layer|board|review)\.[a-zA-Z_.]+"/), "a review string key is missing");
+assert.ok(boardToCsv(reviewBoard).includes("qa-check-2"));
+assert.ok(boardToCsv(reviewBoard).includes("模型评判：本版本未启用"));
+const reviewCsv = evaluationToReviewCsv(reviewRun);
+const back = assessInput({ filename: "review.csv", text: reviewCsv, purpose: "内部问答", rulesText: "", fileBytes: reviewCsv.length });
+assert.equal(back.ok, true);
+const backRow = (id) => back.records.find((row) => row.id === id);
+assert.equal(backRow("V2").humanVerdict, "fail");
+assert.deepEqual(backRow("V2").tags, ["健康告知", "等待期"]);
+assert.deepEqual(backRow("V1").mustNotInclude, ["保证全额"]);
+assert.equal(backRow("V5").mustRefuse, null);
+assert.equal(backRow("V5").humanVerdict, null);
 
 console.log(
   `ok sample v1 fail=${pair.v1.summary.fail} verified=${pair.v1.summary.verifiedFindings} mean=${pair.v1.summary.mean} v2mean=${pair.v2.summary.mean}`,

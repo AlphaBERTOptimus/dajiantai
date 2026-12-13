@@ -482,6 +482,14 @@ textarea { min-height: 88px; resize: vertical; }
   .honesty { padding: 18px; }
 }
 
+.review-panel { margin: 24px 0; }
+.review-list { margin: 0 0 12px; padding-left: 1.2em; }
+.review-table-wrap { overflow-x: auto; }
+.review-table { border-collapse: collapse; width: 100%; background: var(--card); }
+.review-table th,
+.review-table td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; color: var(--ink); white-space: nowrap; }
+.review-table th { color: var(--ink-soft); font-weight: 650; }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }

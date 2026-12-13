@@ -1,5 +1,6 @@
 import { assessInput, recordsToCsv } from "../engine/parse.js";
 import { compareRetest, evaluateRun } from "../engine/evaluate.js";
+import { evaluationToReviewCsv } from "../engine/review.js";
 import { RULE_VERSION } from "../limits.js";
 import { sampleRecordsV1, sampleRecordsV2 } from "../products/qa-eval/sample.js";
 import { boardToCsv, boardToMarkdown, buildBoard, focusTarget } from "../products/qa-eval/board.js";
@@ -8,6 +9,7 @@ import { BRAND } from "../brand.js";
 import { pageHref } from "../routes.js";
 import { downloadText, h } from "../ui/dom.js";
 import { renderBoard } from "../ui/kit.js";
+import { renderReviewPanel } from "./review-panel.js";
 
 function readFile(file) {
   return new Promise((resolve, reject) => {
@@ -33,6 +35,7 @@ export function renderWorkspace(main, ctx, view) {
   const progressHost = h("div", { id: "run-progress" });
   const resultHost = h("div", { id: "run-result" });
   const errorHost = h("div", { id: "run-error" });
+  const reviewHost = h("div", { id: "review-host" });
 
   const showError = (code, detail, extra) => {
     errorHost.replaceChildren(
@@ -42,6 +45,7 @@ export function renderWorkspace(main, ctx, view) {
       ]),
     );
     resultHost.replaceChildren();
+    reviewHost.replaceChildren();
   };
 
   const retestList = (title, ids) =>
@@ -70,6 +74,22 @@ export function renderWorkspace(main, ctx, view) {
 
   const showReport = (evaluation, { fictional, scroll = false }) => {
     errorHost.replaceChildren();
+    if (fictional) reviewHost.replaceChildren();
+    else {
+      reviewHost.replaceChildren(
+        renderReviewPanel(evaluation, ctx.lang),
+        h("div", { class: "btn-row" }, [
+          h("button", {
+            class: "btn btn-line",
+            type: "button",
+            id: "export-review",
+            text: t("review.export"),
+            onclick: () => downloadText(`${BRAND.fileSlug}-review.csv`, evaluationToReviewCsv(evaluation), "text/csv;charset=utf-8"),
+          }),
+        ]),
+        h("p", { class: "help", text: t("review.help") }),
+      );
+    }
     const board = buildBoard({ evaluation, lang: ctx.lang, fictional });
     if (ctx.focus && ctx.board.lastFocus !== ctx.focus) {
       ctx.board.lastFocus = ctx.focus;
@@ -342,6 +362,7 @@ export function renderWorkspace(main, ctx, view) {
       view === "trial" ? revisedForm : null,
       errorHost,
       progressHost,
+      reviewHost,
       resultHost,
     ]),
   );

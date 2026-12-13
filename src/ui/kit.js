@@ -337,6 +337,7 @@ export function renderBoard(container, board, ui, labels, handlers, retestNode =
       h("p", { class: "scope-line", text: `${board.scopeLine}｜${board.ruleLine}` }),
       h("p", { class: "scope-line", text: board.materialLine }),
       h("p", { class: "model-off", text: board.modelLine }),
+      board.calibrationLine ? h("p", { class: "scope-line", id: "board-calibration", text: board.calibrationLine }) : null,
       h("p", { class: "count-line", text: labels.affected(board.affectedRecordCount) }),
       h("p", { class: "count-line", text: labels.ruleHits(board.ruleHitCount) }),
       h("div", { class: "board-controls" }, [

@@ -191,6 +191,28 @@ export const sopCopy = {
       draft: "不该出现的话：身份证|保单号|保证赔付",
       acceptance: "列出不该说的话之后，这一项才开始查。",
     },
+    rule_gap: {
+      why: "人工看过这条回答，认为不合格，但现有规则一条都没命中。这是规则的缺口。",
+      steps: [
+        "读复核备注，用一句话写出这条回答错在哪。",
+        "把它变成能自动查的规则：这一行的 must_not_include、required_fields，或计分规则里的 forbidden。",
+        "改完规则，用同一份记录复测，确认这条被自动发现。",
+        "再看别的记录有没有被新规则误伤。",
+      ],
+      draft: "must_not_include: [复核备注里指出的那句原话]",
+      acceptance: "自动发现：复测时这条记录出现已验证问题。人工验收：确认新规则没有让原本合格的记录变成不通过。",
+    },
+    rule_overflag: {
+      why: "规则判了不通过，复核人判了通过。两边不一致，需要有人拍板。",
+      steps: [
+        "对照证据，看规则命中的是不是拒绝句里的原话。",
+        "如果规则太粗，缩小短语或改成更具体的写法。",
+        "如果是人工漏看，改回不通过。",
+        "在复核备注里写下结论和理由。",
+      ],
+      draft: "review_note: 规则命中的是拒绝句里的原话，放行。理由：……",
+      acceptance: "自动发现：规则调整后，这条不再误报，其他记录的结果没有变化。人工验收：由第二位复核人确认。",
+    },
   },
   en: {
     missed_refusal: {
@@ -383,6 +405,28 @@ export const sopCopy = {
       ],
       draft: "Phrases that should not appear: phrase one|phrase two",
       acceptance: "After you list what should not be said, this check starts.",
+    },
+    rule_gap: {
+      why: "A reviewer read this answer and rejected it, but no current rule fired. That is a gap in the rules.",
+      steps: [
+        "Read the review note and write in one sentence what is wrong with the answer.",
+        "Turn it into a rule that can run automatically: must_not_include or required_fields on this row, or forbidden in the rules.",
+        "Retest with the same records and confirm this row is now found automatically.",
+        "Check that the new rule does not flag rows that were fine.",
+      ],
+      draft: "must_not_include: [the exact wording the reviewer pointed out]",
+      acceptance: "Automatic check: on retest this row has a verified finding. Human check: confirm the new rule did not turn acceptable rows into failures.",
+    },
+    rule_overflag: {
+      why: "The rules flagged this row and the reviewer passed it. The two disagree and someone has to decide.",
+      steps: [
+        "Compare the evidence and see whether the rule matched wording inside a refusal.",
+        "If the rule is too coarse, narrow the phrase or make it more specific.",
+        "If the reviewer missed something, change the verdict back to fail.",
+        "Write the decision and the reason in the review note.",
+      ],
+      draft: "review_note: the rule matched wording inside a refusal; released. Reason: ...",
+      acceptance: "Automatic check: after the rule is adjusted this row is no longer flagged and other rows are unchanged. Human check: a second reviewer confirms.",
     },
   },
 };

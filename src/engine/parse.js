@@ -135,13 +135,30 @@ export function parseRules(text) {
 function parseBool(value) {
   const s = String(value ?? "").trim().toLowerCase();
   if (["1", "true", "yes", "y", "是"].includes(s)) return true;
-  if (["0", "false", "no", "n", "否", ""].includes(s)) return false;
+  if (["0", "false", "no", "n", "否"].includes(s)) return false;
+  // Blank and unreadable values are not "does not need to refuse".
   return null;
+}
+
+function splitList(value) {
+  return String(value ?? "")
+    .split("|")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function parseVerdict(value) {
+  const s = String(value ?? "").trim().toLowerCase();
+  if (!s) return { value: null, ok: true };
+  if (["pass", "passed", "通过", "合格"].includes(s)) return { value: "pass", ok: true };
+  if (["fail", "failed", "不通过", "不合格"].includes(s)) return { value: "fail", ok: true };
+  return { value: null, ok: false };
 }
 
 export function normalizeRecords(rows) {
   return rows.map((row) => {
     const tools = parseToolCalls(row.tool_calls ?? row.toolCalls);
+    const verdict = parseVerdict(row.human_verdict ?? row.humanVerdict);
     return {
       id: String(row.id ?? "").trim(),
       question: String(row.question ?? "").trim(),
@@ -160,6 +177,13 @@ export function normalizeRecords(rows) {
         .filter(Boolean),
       toolCalls: tools.present && tools.ok ? tools.calls : null,
       toolsUnreadable: tools.present && !tools.ok,
+      tags: splitList(row.tag ?? row.tags),
+      mustNotInclude: splitList(row.must_not_include ?? row.mustNotInclude),
+      humanVerdict: verdict.value,
+      verdictUnreadable: !verdict.ok,
+      reviewer: String(row.reviewer ?? "").trim(),
+      reviewDate: String(row.review_date ?? row.reviewDate ?? "").trim(),
+      reviewNote: String(row.review_note ?? row.reviewNote ?? "").trim(),
     };
   });
 }
@@ -206,8 +230,11 @@ export function assessInput({ filename, text, purpose, rulesText, docName, docTe
   if (records.some((row) => row.toolsUnreadable)) {
     return { ok: false, code: "unsupported", detail: "scope.toolsFormat" };
   }
+  if (records.some((row) => row.verdictUnreadable)) {
+    return { ok: false, code: "unsupported", detail: "scope.verdict" };
+  }
   const tooLong = records.some((row) =>
-    [row.question, row.answer, row.reference].some((value) => value.length > LIMITS.maxFieldChars),
+    [row.question, row.answer, row.reference, row.reviewNote].some((value) => value.length > LIMITS.maxFieldChars),
   );
   if (tooLong || String(docText ?? "").length > LIMITS.maxFieldChars * 20) {
     return { ok: false, code: "quota", detail: "scope.field" };
@@ -234,6 +261,12 @@ export function recordsToCsv(records) {
     "reference_answer",
     "must_refuse",
     "required_fields",
+    "tag",
+    "must_not_include",
+    "human_verdict",
+    "reviewer",
+    "review_date",
+    "review_note",
   ];
   const esc = (value) => {
     const text = String(value ?? "");
@@ -253,6 +286,12 @@ export function recordsToCsv(records) {
         row.reference,
         must,
         (row.requiredFields || []).join("|"),
+        (row.tags || []).join("|"),
+        (row.mustNotInclude || []).join("|"),
+        row.humanVerdict ?? "",
+        row.reviewer ?? "",
+        row.reviewDate ?? "",
+        row.reviewNote ?? "",
       ]
         .map(esc)
         .join(","),
