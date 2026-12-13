@@ -10,8 +10,8 @@ export const BRAND = {
     en: "Find the problem in an answer, and make every change traceable.",
   },
   description: {
-    zh: "上传问答记录和业务规则，查看问题证据、修复步骤与复测结果。当前版本采用规则检查，不调用模型评分。",
-    en: "Upload a Q&A log and the business rules. See the evidence, the fix steps, and the retest result. This version uses rule checks and does not call a model to score.",
+    zh: "上传问答记录和业务规则，查看问题证据、修复步骤与复测结果。本工具只按规则检查，不用 AI 打分。",
+    en: "Upload a Q&A log and the business rules. See the evidence, the fix steps, and the retest result. This tool checks with rules only, and does not use AI to score.",
   },
   fileSlug: "dajiantai",
 };

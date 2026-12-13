@@ -24,7 +24,6 @@
  *   records: RecordRow[]
  *   sop: SopCard[]
  *   comparison: ComparisonModel | null
- *   paywall: { title, body, actionLabel }
  *
  * RecordRow
  *   id, score, status: "pass"|"fail"|"pending", statusLabel

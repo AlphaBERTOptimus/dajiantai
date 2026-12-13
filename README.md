@@ -42,7 +42,7 @@ On the fictional sample (24 rows, labeled 虚构示例) and on a trial file:
 - If `must_refuse` is yes, the answer must contain a refusal phrase.
 - `required_fields` must appear. `forbidden` phrases are matched literally.
 - If both intent labels are present and differ, that is an intent mismatch.
-- Rows with no reference and no notes stay 待验证. Tool calls stay 待验证 until the log has a readable `tool_calls` column. If `forbidden_tools` or `once_tools` is missing, that check stays 待验证 and is not a pass. The model judge is off.
+- Rows with no reference and no notes stay 待验证. Tool calls stay 待验证 until the log has a readable `tool_calls` column. If `forbidden_tools` or `once_tools` is missing, that check stays 待验证 and is not a pass. The page says once that checks use rules and do not use AI to score.
 - Suggestions (low overlap with the reference) are labeled 推测性建议 and do not count as failures.
 - The sample includes a v1/v2 comparison. A trial can compare a second file in the same page view. Refresh clears it.
 
@@ -52,14 +52,13 @@ Trial limits, stated on the page: 30 rows, 200 KB for the log, 100 KB of `.txt` 
 - `public/templates/qa-log-template.jsonl`
 - `public/templates/qa-log-tools-template.jsonl`
 
-Other task types, including load tests, certificates, algorithm filing, and call-trace audits, stop with 当前版本不支持这类任务.
+Load tests, certificates, algorithm filing, separate trace files, and copywriting requests get a specific note: what this page checks, and which file or column to upload instead.
 
 ## What is not real
 
-- Paid tiers are a manual pilot. The public price is 待定. There is no online checkout and no order. Enterprise private deploy is marked 计划中.
-- Planned items do not open payment and do not create an order.
-- There is no saved history, batch run, account, or downloadable paid report pack.
-- There is no model judge. Tool-call checks read only the `tool_calls` column in the file. They do not query a live business system. A matched phrase is not a correct answer.
+- Paid tiers are a manual pilot. The public price is 待定. There is no online checkout and no order. Private deploy and saved history are not offered on the page.
+- The fix list can be exported as Markdown or CSV, or printed and saved as PDF from the browser.
+- Tool-call checks read only the `tool_calls` column in the file. They do not query a live business system. A matched phrase is not a correct answer. Rules can also set `answer_max_chars`, `forbid_regex`, `exclude_exact`, `weight.<category>`, `skip`, and `optional`.
 - The sample numbers are a fictional log scored by these rules. They are not a client result, a certificate, or an accuracy promise.
 
 Pilot support covers usage and faults. It does not include unlimited report rewrites, and it does not apply the fixes for you. The free check does not require a pilot application.

@@ -3,21 +3,44 @@ import { parseToolCalls } from "./tools.js";
 
 const REQUIRED = ["id", "question", "answer"];
 
-const UNSUPPORTED_PURPOSE = [
-  /压测|负载测试|性能压测|压力测试/,
-  /等保/,
-  /代为?备案|备案代理|帮我备案|做算法备案|完成算法备案/,
-  /出具证书|官方认证|认证机构|安全评估报告/,
-  /法律意见/,
-  /人工测评|请你测评|帮我出一份报告/,
-  /生成智能体|写一个智能体|帮我做(?:一个)?(?:机器人|智能体)/,
-  /完整(?:调用链|链路)审计|全链路审计|trace\s*审计/i,
-  /代写(?:营销)?文案|营销海报/,
+const PURPOSE_BLOCKS = [
+  { re: /压测|负载测试|性能压测|压力测试/, detail: "scope.purposeLoad" },
+  { re: /等保|出具证书|官方认证|认证机构|安全评估报告/, detail: "scope.purposeCert" },
+  { re: /代为?备案|备案代理|帮我备案|做算法备案|完成算法备案/, detail: "scope.purposeFiling" },
+  { re: /法律意见/, detail: "scope.purposeLegal" },
+  { re: /人工测评|请你测评|帮我出一份报告/, detail: "scope.purposeEval" },
+  { re: /生成智能体|写一个智能体|帮我做(?:一个)?(?:机器人|智能体)/, detail: "scope.purposeAgent" },
+  { re: /完整(?:调用链|链路)审计|全链路审计|trace\s*审计/i, detail: "scope.purposeTrace" },
+  { re: /代写(?:营销)?文案|营销海报/, detail: "scope.purposeCopy" },
 ];
 
-export function purposeUnsupported(purpose) {
+const MODIFIER_IDS = new Set([
+  "unsupported_number",
+  "hallucinated_fact",
+  "missed_refusal",
+  "refusal_residual",
+  "wrong_intent",
+  "overreach",
+  "missing_required",
+  "tool_missing",
+  "tool_forbidden",
+  "tool_false_success",
+  "tool_duplicate",
+  "answer_too_long",
+  "regex_forbidden",
+  "exact_excluded",
+  "low_grounding",
+  "unit_conflict",
+  "unlinked_number",
+  "material_uncovered",
+  "facts",
+  "intent",
+  "refusal",
+]);
+
+export function purposeIssue(purpose) {
   const text = String(purpose ?? "");
-  return UNSUPPORTED_PURPOSE.some((re) => re.test(text));
+  return PURPOSE_BLOCKS.find((item) => item.re.test(text))?.detail || "";
 }
 
 export function parseCsv(text) {
@@ -99,6 +122,13 @@ export function parseRules(text) {
     successSource: "default",
     refusalSource: "default",
     forbiddenSource: "none",
+    answerMaxChars: null,
+    forbidRegex: [],
+    exactExclude: [],
+    weights: {},
+    skip: [],
+    optional: [],
+    ruleError: "",
   };
   const raw = String(text ?? "").trim();
   if (!raw) return rules;
@@ -127,6 +157,32 @@ export function parseRules(text) {
     } else if (key === "success_phrases" && value) {
       rules.successPhrases = value.split("|").map((item) => item.trim()).filter(Boolean);
       rules.successSource = "user";
+    } else if (key === "answer_max_chars" && value) {
+      const n = Number(value);
+      if (!Number.isInteger(n) || n < 1) rules.ruleError = rules.ruleError || "scope.maxChars";
+      else rules.answerMaxChars = n;
+    } else if (key === "forbid_regex" && value) {
+      if (value.length > 200) rules.ruleError = rules.ruleError || "scope.regex";
+      else {
+        try {
+          RegExp(value, "u");
+          rules.forbidRegex.push(value);
+        } catch {
+          rules.ruleError = rules.ruleError || "scope.regex";
+        }
+      }
+    } else if (key === "exclude_exact" && value) {
+      rules.exactExclude.push(...value.split("|").map((item) => item.trim()).filter(Boolean));
+    } else if (key.startsWith("weight.") && value) {
+      const category = key.slice("weight.".length);
+      const n = Number(value);
+      if (!MODIFIER_IDS.has(category) || !Number.isFinite(n) || n < 0 || n > 100) {
+        rules.ruleError = rules.ruleError || "scope.weight";
+      } else rules.weights[category] = Math.round(n);
+    } else if ((key === "skip" || key === "optional") && value) {
+      const names = value.split("|").map((item) => item.trim()).filter(Boolean);
+      if (names.some((name) => !MODIFIER_IDS.has(name))) rules.ruleError = rules.ruleError || "scope.modifier";
+      else rules[key].push(...names);
     }
   }
   return rules;
@@ -197,13 +253,14 @@ function extension(name) {
 export function assessInput({ filename, text, purpose, rulesText, docName, docText, fileBytes, docBytes }) {
   const ext = extension(filename);
   if (!filename || (ext !== "csv" && ext !== "jsonl")) {
-    return { ok: false, code: "unsupported", detail: "scope.filetype" };
+    return { ok: false, code: "need_fix", detail: "scope.filetype" };
   }
   if (docName && !["txt", "md", ""].includes(extension(docName))) {
-    return { ok: false, code: "unsupported", detail: "scope.doc" };
+    return { ok: false, code: "need_fix", detail: "scope.doc" };
   }
-  if (purposeUnsupported(purpose)) {
-    return { ok: false, code: "unsupported", detail: "scope.purpose" };
+  const purposeDetail = purposeIssue(purpose);
+  if (purposeDetail) {
+    return { ok: false, code: "need_fix", detail: purposeDetail };
   }
   if (!String(purpose ?? "").trim()) {
     return { ok: false, code: "need_purpose", detail: "scope.needPurpose" };
@@ -213,14 +270,14 @@ export function assessInput({ filename, text, purpose, rulesText, docName, docTe
   }
   const parsed = ext === "csv" ? parseCsv(text) : parseJsonl(text);
   if (parsed.error === "unsupported") {
-    return { ok: false, code: "unsupported", detail: "scope.filetype" };
+    return { ok: false, code: "need_fix", detail: "scope.filetype" };
   }
   if (parsed.error === "empty" || !parsed.records?.length) {
     return { ok: false, code: "empty", detail: "scope.empty" };
   }
   const header = new Set(parsed.header || []);
   if (REQUIRED.some((key) => !header.has(key))) {
-    return { ok: false, code: "unsupported", detail: "scope.schema" };
+    return { ok: false, code: "need_fix", detail: "scope.schema" };
   }
   const records = normalizeRecords(parsed.records).filter((row) => row.id || row.question || row.answer);
   if (!records.length) return { ok: false, code: "empty", detail: "scope.empty" };
@@ -228,10 +285,14 @@ export function assessInput({ filename, text, purpose, rulesText, docName, docTe
     return { ok: false, code: "quota", detail: "scope.rows", rows: records.length };
   }
   if (records.some((row) => row.toolsUnreadable)) {
-    return { ok: false, code: "unsupported", detail: "scope.toolsFormat" };
+    return { ok: false, code: "need_fix", detail: "scope.toolsFormat" };
   }
   if (records.some((row) => row.verdictUnreadable)) {
-    return { ok: false, code: "unsupported", detail: "scope.verdict" };
+    return { ok: false, code: "need_fix", detail: "scope.verdict" };
+  }
+  const rules = parseRules(rulesText);
+  if (rules.ruleError) {
+    return { ok: false, code: "need_fix", detail: rules.ruleError };
   }
   const tooLong = records.some((row) =>
     [row.question, row.answer, row.reference, row.reviewNote].some((value) => value.length > LIMITS.maxFieldChars),
@@ -240,12 +301,12 @@ export function assessInput({ filename, text, purpose, rulesText, docName, docTe
     return { ok: false, code: "quota", detail: "scope.field" };
   }
   if (records.some((row) => !row.id || !row.question || !row.answer)) {
-    return { ok: false, code: "unsupported", detail: "scope.schema" };
+    return { ok: false, code: "need_fix", detail: "scope.schema" };
   }
   return {
     ok: true,
     records,
-    rules: parseRules(rulesText),
+    rules,
     docs: String(docText ?? "").trim(),
     purpose: String(purpose).trim(),
   };

@@ -40,8 +40,7 @@ export function renderWorkspace(main, ctx, view) {
   const showError = (code, detail, extra) => {
     errorHost.replaceChildren(
       h("div", { class: "banner", dataset: { error: code } }, [
-        h("h2", { text: code === "unsupported" ? t("scope.unsupported") : t(detail, extra) }),
-        code === "unsupported" ? h("p", { text: t(detail, extra) }) : null,
+        h("h2", { text: t(detail, extra) }),
       ]),
     );
     resultHost.replaceChildren();
@@ -110,6 +109,7 @@ export function renderWorkspace(main, ctx, view) {
       all: t("board.all"),
       exportMd: t("board.exportMd"),
       exportCsv: t("board.exportCsv"),
+      print: t("board.print"),
       priority: t("board.priority"),
       view: t("board.view"),
       hide: t("board.hide"),
@@ -160,6 +160,7 @@ export function renderWorkspace(main, ctx, view) {
         },
         exportMd: () => downloadText(`${BRAND.fileSlug}-fix-list.md`, boardToMarkdown(board), "text/markdown;charset=utf-8"),
         exportCsv: () => downloadText(`${BRAND.fileSlug}-fix-list.csv`, boardToCsv(board), "text/csv;charset=utf-8"),
+        print: () => window.print(),
         onRetest: (id) => {
           if (ctx.board.retest.has(id)) ctx.board.retest.delete(id);
           else ctx.board.retest.add(id);

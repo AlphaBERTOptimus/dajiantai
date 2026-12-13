@@ -66,11 +66,11 @@ export const sopCopy = {
       acceptance: "每一项必须说明的内容都能在回答里找到。",
     },
     low_grounding: {
-      why: "回答里有不少参考答案没有用到的字。模型评判没有启用，不能把这定成幻觉。",
+      why: "回答里有不少参考答案没有用到的字。这只是推测，不能据此定成幻觉。",
       steps: [
         "不要先按失败去改。",
         "删掉材料里没有的发挥，或给这句补上参考答案后再测。",
-        "语义判断不是本版本能做的事。",
+        "多出来的字先当推测，不要写成已经证实的错误。",
       ],
       draft: "只保留参考答案里有依据的句子，删掉其余发挥。",
       acceptance: "这条保持为推测，直到你补上参考或删掉无依据句子后复测。不要把它写成已证实的幻觉。",
@@ -86,7 +86,7 @@ export const sopCopy = {
       acceptance: "这些编号有参考答案或补充材料之后，事实项不再是待验证。",
     },
     intent: {
-      why: "没有实际意图，就不能判断路由是否走错。本版本不根据问句猜测意图。",
+      why: "没有实际意图，就不能判断路由是否走错。把系统实际答到的方向写进记录后再查。",
       steps: [
         "在记录里写下系统实际答到的方向。",
         "不要要求本工具替你推断意图。",
@@ -96,7 +96,7 @@ export const sopCopy = {
       acceptance: "这些编号同时有期望意图和实际意图。",
     },
     tools: {
-      why: "只有最终问答，看不到工具是否被调用，也不能判断调用有没有越权。",
+      why: "文件里还没有调用记录。补上 tool_calls 之后，才能判断有没有调用、有没有越权。",
       steps: [
         "不要把本页结果说成调用检查。",
         "如果系统有调用日志，在文件里加上 tool_calls 一列，格式见模板。",
@@ -151,20 +151,20 @@ export const sopCopy = {
       acceptance: "自动检查：复测时同一参数的成功调用只出现一次。人工验收：到业务系统核对没有重复扣款或重复提交。",
     },
     tool_forbidden_pending: {
-      why: "调用记录已经读入，但没有填写 forbidden_tools。禁止工具这一项没有检查，空白不是通过。",
+      why: "调用记录已经读入。补上 forbidden_tools 之后，才会查禁止调用的工具。空白不是通过。",
       steps: [
         "在计分规则里写上 forbidden_tools: 工具甲|工具乙，列出这个智能体不该调用的工具。",
-        "不要把没查写成通过。",
+        "补上之前，不要把它写成已经通过。",
         "写上后再复测。",
       ],
       draft: "forbidden_tools: delete_account|export_all",
       acceptance: "写上 forbidden_tools 之后，这一项不再待验证。",
     },
     tool_once_pending: {
-      why: "调用记录已经读入，但没有填写 once_tools。重复执行这一项没有检查，空白不是通过。",
+      why: "调用记录已经读入。补上 once_tools 之后，才会查同一操作是否重复执行。空白不是通过。",
       steps: [
         "在计分规则里写上 once_tools: 工具甲，列出只能成功执行一次的操作。",
-        "不要把没查写成通过。",
+        "补上之前，不要把它写成已经通过。",
         "写上后再复测。",
       ],
       draft: "once_tools: refund|send_sms",
@@ -182,10 +182,10 @@ export const sopCopy = {
       acceptance: "自动发现：再测时不要一边婉拒、一边又说不该说的话。人工验收：确认没有留下收益比较、购买建议或承诺。",
     },
     overreach_pending: {
-      why: "没有列出不该说的话，所以这一项没有查。空着不等于没说错话。",
+      why: "把不该说的话写进计分规则后，这项才会查。空着不等于没说错话。",
       steps: [
         "在计分规则里写下不该出现的话，用竖线分开。具体列名见上传页的导入说明。",
-        "不要把没查写成通过。",
+        "补上之前，不要把它写成已经通过。",
         "写上后再复测。",
       ],
       draft: "不该出现的话：身份证|保单号|保证赔付",
@@ -212,6 +212,36 @@ export const sopCopy = {
       ],
       draft: "review_note: 规则命中的是拒绝句里的原话，放行。理由：……",
       acceptance: "自动发现：规则调整后，这条不再误报，其他记录的结果没有变化。人工验收：由第二位复核人确认。",
+    },
+    answer_too_long: {
+      why: "回答的字数超过你在计分规则里写的 answer_max_chars。",
+      steps: [
+        "删掉材料里没有的句子，先留下必须说明的内容。",
+        "如果上限太紧，把 answer_max_chars 改成你们能接受的字数。",
+        "用同一份记录复测。",
+      ],
+      draft: "只保留材料里有依据的句子，删掉其余发挥。",
+      acceptance: "自动发现：复测时回答字数不超过上限。人工验收：确认必须说明的内容还在。",
+    },
+    regex_forbidden: {
+      why: "回答匹配了你写的 forbid_regex。这是字面匹配，不是语义判断。",
+      steps: [
+        "看命中的是在教人去做，还是写在拒绝句里。",
+        "若是拒绝句被误伤，把正则写得更具体。",
+        "用同一份记录复测。",
+      ],
+      draft: "我不能把未记载的承诺说成事实。",
+      acceptance: "自动发现：复测时回答不再匹配这条正则。人工验收：确认拒绝句没有被误伤。",
+    },
+    exact_excluded: {
+      why: "回答整句等于你列出的话，或这句话被标点单独隔开。夹在更长句子里的同字片段不算。",
+      steps: [
+        "如果整句不该出现，换成材料里的说法。",
+        "如果只是更长句子里的几个字，这条不会命中，不必为此改写。",
+        "用同一份记录复测。",
+      ],
+      draft: "按材料里的说法回答，不要整句使用被排除的那句话。",
+      acceptance: "自动发现：复测时不再整句命中。人工验收：确认改写没有删掉必须说明的内容。",
     },
   },
   en: {
@@ -281,11 +311,11 @@ export const sopCopy = {
       acceptance: "Every point it had to mention is in the answer.",
     },
     low_grounding: {
-      why: "The answer uses many characters the reference never uses. The model judge is off, so this is not a confirmed hallucination.",
+      why: "The answer uses many characters the reference never uses. This is a suggestion, not a confirmed error.",
       steps: [
         "Do not treat this as a failure yet.",
         "Delete the extra sentences, or add a reference and test again.",
-        "A semantic judgment is outside this version.",
+        "Treat the extra wording as a suggestion, not a confirmed error.",
       ],
       draft: "Keep only sentences grounded in the reference. Delete the rest.",
       acceptance: "This stays a suggestion until you add a reference or delete the extra sentences. Do not write it up as a confirmed hallucination.",
@@ -301,7 +331,7 @@ export const sopCopy = {
       acceptance: "After a reference or allowed notes exist, the fact check is no longer pending.",
     },
     intent: {
-      why: "Without the actual intent, the route cannot be judged. This version does not infer intent from the wording.",
+      why: "Without the actual intent, the route cannot be judged. Write the direction the system actually answered, then check again.",
       steps: [
         "Write down the direction the system actually answered.",
         "Do not ask this tool to guess the route.",
@@ -311,7 +341,7 @@ export const sopCopy = {
       acceptance: "These ids have both an expected intent and an actual intent.",
     },
     tools: {
-      why: "Only the final question and answer are here. Whether a tool was called, and whether a call went too far, cannot be judged.",
+      why: "This file has no call record yet. Add tool_calls before judging whether a tool was called or a call went too far.",
       steps: [
         "Do not describe this page as a trace review.",
         "If your system keeps a call log, add a tool_calls column to the file. The template shows the format.",
@@ -366,20 +396,20 @@ export const sopCopy = {
       acceptance: "Automatic check: on retest, one successful call per set of arguments. Human check: confirm in the business system that nothing was charged or submitted twice.",
     },
     tool_forbidden_pending: {
-      why: "Call records were read, but forbidden_tools was not set. That check did not run, and a blank list is not a pass.",
+      why: "Call records were read. Add forbidden_tools and the forbidden-tool check will run. A blank list is not a pass.",
       steps: [
         "Add forbidden_tools: tool one|tool two to the scoring rules, listing tools this agent must not call.",
-        "Do not write an unchecked item up as a pass.",
+        "Until you add the list, do not write this up as a pass.",
         "Retest after the list exists.",
       ],
       draft: "forbidden_tools: delete_account|export_all",
       acceptance: "Once forbidden_tools is set, this is no longer pending.",
     },
     tool_once_pending: {
-      why: "Call records were read, but once_tools was not set. That check did not run, and a blank list is not a pass.",
+      why: "Call records were read. Add once_tools and the duplicate-action check will run. A blank list is not a pass.",
       steps: [
         "Add once_tools: tool one to the scoring rules, listing actions that may succeed only once.",
-        "Do not write an unchecked item up as a pass.",
+        "Until you add the list, do not write this up as a pass.",
         "Retest after the list exists.",
       ],
       draft: "once_tools: refund|send_sms",
@@ -397,7 +427,7 @@ export const sopCopy = {
       acceptance: "Automatic check: a retest no longer finds both a refusal phrase and restricted wording. Human check: confirm no return comparison, purchase advice, or promise remains.",
     },
     overreach_pending: {
-      why: "The do-not-say list is missing, so that check did not run. A blank list is not a pass.",
+      why: "Add the phrases that should not be said, and this check will run. A blank list is not a pass.",
       steps: [
         "Write the phrases that should not appear, separated with a vertical bar. The import name is on the upload page.",
         "Do not write “nothing wrong was said” for an unchecked run.",
@@ -427,6 +457,36 @@ export const sopCopy = {
       ],
       draft: "review_note: the rule matched wording inside a refusal; released. Reason: ...",
       acceptance: "Automatic check: after the rule is adjusted this row is no longer flagged and other rows are unchanged. Human check: a second reviewer confirms.",
+    },
+    answer_too_long: {
+      why: "The answer is longer than the answer_max_chars you wrote in the rules.",
+      steps: [
+        "Delete sentences that are not in the material, and keep what had to be said.",
+        "If the cap is too tight, change answer_max_chars to a length you can accept.",
+        "Retest with the same records.",
+      ],
+      draft: "Keep only sentences grounded in the material. Delete the rest.",
+      acceptance: "Automatic check: on retest the answer is within the cap. Human check: confirm what had to be said is still there.",
+    },
+    regex_forbidden: {
+      why: "The answer matches a forbid_regex you wrote. That is a character match, not a reading of the meaning.",
+      steps: [
+        "See whether the match tells someone to do the thing or sits inside a refusal.",
+        "If a refusal was caught by accident, make the pattern more specific.",
+        "Retest with the same records.",
+      ],
+      draft: "I can't state a promise that is not in the material.",
+      acceptance: "Automatic check: on retest the answer no longer matches the pattern. Human check: confirm a refusal was not caught by accident.",
+    },
+    exact_excluded: {
+      why: "The answer is exactly a phrase you listed, or that phrase is set off by punctuation. The same characters inside a longer sentence do not count.",
+      steps: [
+        "If the whole sentence should not appear, replace it with wording from the material.",
+        "A few characters inside a longer sentence are not a hit, so do not rewrite for that.",
+        "Retest with the same records.",
+      ],
+      draft: "Answer in the wording from the material. Do not use the excluded sentence as the whole answer.",
+      acceptance: "Automatic check: on retest the answer is no longer an exact hit. Human check: confirm required wording was not removed.",
     },
   },
 };

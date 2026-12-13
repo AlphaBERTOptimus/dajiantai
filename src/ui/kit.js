@@ -171,17 +171,6 @@ export function renderReport(container, report, handlers) {
       report.sop.map((card, index) => renderSopCard({ ...card, labels }, { onRetest: handlers.onRetest, open: index === 0 })),
     ),
     report.comparison ? renderComparison(report.comparison) : h("div", { id: "comparison" }),
-    h("aside", { class: "paywall", id: "paywall" }, [
-      h("h3", { text: report.paywall.title }),
-      h("p", { text: report.paywall.body }),
-      h("button", {
-        type: "button",
-        class: "btn btn-line",
-        text: report.paywall.actionLabel,
-        onclick: () => handlers.onLocked?.(),
-      }),
-      h("p", { id: "pay-live", class: "live", role: "status" }),
-    ]),
   ]);
   container.append(root);
 }
@@ -352,6 +341,7 @@ export function renderBoard(container, board, ui, labels, handlers, retestNode =
         ),
         h("button", { type: "button", text: labels.exportMd, onclick: () => handlers.exportMd() }),
         h("button", { type: "button", text: labels.exportCsv, onclick: () => handlers.exportCsv() }),
+        h("button", { type: "button", id: "print-report", text: labels.print, onclick: () => handlers.print?.() }),
       ]),
       h("div", { class: "work-split", dataset: { step: opened ? "detail" : "list" } }, [
         h("div", { class: "list-pane" }, [
