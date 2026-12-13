@@ -263,7 +263,6 @@ export function buildReport({ evaluation, lang, fictional, mode, comparison }) {
       retest: t("sop.retest"),
     },
     comparison: comparison ? buildComparison(comparison, lang, { fictional }) : null,
-    paywall: { title: t("paywall.title"), body: t("paywall.body"), actionLabel: t("price.soon") },
   };
 }
 
@@ -311,7 +310,7 @@ export function homeLoop(lang) {
     { id: "s1", label: t("loop.1"), state: "done" },
     { id: "s2", label: t("loop.2"), state: "done" },
     { id: "s3", label: t("loop.3"), state: "now" },
-    { id: "s4", label: t("loop.4"), state: "locked" },
+    { id: "s4", label: t("loop.4"), state: "done" },
     { id: "s5", label: t("loop.5"), state: "wait" },
     { id: "s6", label: t("loop.6"), state: "wait" },
   ];
@@ -322,7 +321,7 @@ export function pricingTiers(lang) {
   const apply = mailtoHref(t("pilot.mailSubject"), t("pilot.mailBody"));
   const paid = apply
     ? { action: "apply", actionLabel: t("price.apply"), href: apply }
-    : { action: "locked", actionLabel: t("price.soon") };
+    : { action: "apply", actionLabel: t("price.apply"), href: "" };
   return [
     {
       id: "free",
@@ -348,15 +347,6 @@ export function pricingTiers(lang) {
       price: t("price.subPrice"),
       detail: t("price.subDetail"),
       items: [t("price.sub1"), t("price.sub2"), t("price.sub3"), t("price.sub4")],
-      ...paid,
-    },
-    {
-      id: "custom",
-      name: t("price.custom"),
-      price: t("price.customPrice"),
-      detail: t("price.customDetail"),
-      items: [t("price.custom1"), t("price.custom2"), t("price.custom3")],
-      planned: true,
       ...paid,
     },
   ];

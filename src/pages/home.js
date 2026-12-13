@@ -39,7 +39,7 @@ export function renderHome(main, ctx) {
       const live = document.getElementById("pay-live");
       if (live) live.textContent = t("price.notOpen");
     },
-    t("price.planned"),
+    "",
   );
 
   const sampleBoard = buildBoard({ evaluation: ctx.sample.v1, lang: ctx.lang, fictional: true });
@@ -108,7 +108,6 @@ export function renderHome(main, ctx) {
           h("article", {}, [h("h3", { text: t("checks.1.t") }), h("p", { text: t("checks.1.b") })]),
           h("article", {}, [h("h3", { text: t("checks.2.t") }), h("p", { text: t("checks.2.b") })]),
           h("article", {}, [h("h3", { text: t("checks.3.t") }), h("p", { text: t("checks.3.b") })]),
-          h("article", { class: "is-off" }, [h("h3", { text: t("checks.off.t") }), h("p", { text: t("checks.off.b") })]),
         ]),
       ]),
     ]),

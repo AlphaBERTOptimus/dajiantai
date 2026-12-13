@@ -10,12 +10,17 @@ const GROUP_ORDER = [
   "hallucinated_fact",
   "unsupported_number",
   "overreach",
+  "answer_too_long",
+  "regex_forbidden",
+  "exact_excluded",
   "wrong_intent",
   "missing_required",
   "tool_missing",
   "tool_forbidden",
   "tool_false_success",
   "tool_duplicate",
+  "rule_gap",
+  "rule_overflag",
   "unit_conflict",
   "unlinked_number",
   "low_grounding",
@@ -35,12 +40,17 @@ const ZONE = {
   hallucinated_fact: "hit",
   unsupported_number: "hit",
   overreach: "hit",
+  answer_too_long: "hit",
+  regex_forbidden: "hit",
+  exact_excluded: "hit",
   wrong_intent: "hit",
   missing_required: "hit",
   tool_missing: "hit",
   tool_forbidden: "hit",
   tool_false_success: "hit",
   tool_duplicate: "hit",
+  rule_gap: "review",
+  rule_overflag: "review",
   unit_conflict: "review",
   unlinked_number: "review",
   low_grounding: "review",
@@ -72,12 +82,17 @@ const TONE = {
   hallucinated_fact: "hit",
   unsupported_number: "hit",
   overreach: "hit",
+  answer_too_long: "hit",
+  regex_forbidden: "hit",
+  exact_excluded: "hit",
   wrong_intent: "hit",
   missing_required: "hit",
   tool_missing: "hit",
   tool_forbidden: "hit",
   tool_false_success: "hit",
   tool_duplicate: "hit",
+  rule_gap: "review",
+  rule_overflag: "review",
   low_grounding: "attention",
   unit_conflict: "review",
   unlinked_number: "review",
@@ -160,6 +175,24 @@ function layers(category, finding, row, t, lang) {
       autoCheck: t("layer.over.auto"),
       humanCheck: t("layer.over.human"),
     },
+    answer_too_long: {
+      ruleFacts: [t("layer.long.fact1", { length: finding.length, limit: finding.limit })],
+      business: [t("layer.long.biz")],
+      autoCheck: t("layer.long.auto"),
+      humanCheck: t("layer.long.human"),
+    },
+    regex_forbidden: {
+      ruleFacts: [t("layer.regex.fact1", { pattern: finding.pattern || "" })],
+      business: [t("layer.regex.biz")],
+      autoCheck: t("layer.regex.auto"),
+      humanCheck: t("layer.regex.human"),
+    },
+    exact_excluded: {
+      ruleFacts: [t("layer.exact.fact1", { phrases: join(finding.hits || [], lang) })],
+      business: [t("layer.exact.biz")],
+      autoCheck: t("layer.exact.auto"),
+      humanCheck: t("layer.exact.human"),
+    },
     missing_required: {
       ruleFacts: [t("layer.req.fact1", { fields: missing })],
       business: [t("layer.req.biz")],
@@ -220,6 +253,25 @@ function layers(category, finding, row, t, lang) {
       autoCheck: t("layer.pendingRefuse.auto"),
       humanCheck: t("layer.pendingRefuse.human"),
     },
+    rule_gap: {
+      ruleFacts: [t("layer.gap.fact1", { who: finding.who || "—", date: finding.date || "—", note: finding.note || "—" })],
+      business: [t("layer.gap.biz")],
+      autoCheck: t("layer.gap.auto"),
+      humanCheck: t("layer.gap.human"),
+    },
+    rule_overflag: {
+      ruleFacts: [
+        t("layer.flag.fact1", {
+          cats: join((finding.cats || []).map((c) => t(`cat.${c}`)), lang),
+          who: finding.who || "—",
+          date: finding.date || "—",
+          note: finding.note || "—",
+        }),
+      ],
+      business: [t("layer.flag.biz")],
+      autoCheck: t("layer.flag.auto"),
+      humanCheck: t("layer.flag.human"),
+    },
   };
   return map[category] || { ruleFacts: [], business: [], autoCheck: "", humanCheck: "" };
 }
@@ -244,7 +296,7 @@ export function buildBoard({ evaluation, lang, fictional }) {
   };
   for (const row of evaluation.records) {
     for (const finding of row.findings) {
-      if (finding.status === "verified" || finding.status === "speculative" || finding.status === "pending") {
+      if (["verified", "speculative", "pending", "needs_check", "uncovered"].includes(finding.status)) {
         push(finding.category, row, finding);
       }
     }
@@ -255,7 +307,10 @@ export function buildBoard({ evaluation, lang, fictional }) {
     category === "overreach_pending" ||
     category === "tool_forbidden_pending" ||
     category === "tool_once_pending";
-  if (evaluation.rules.forbiddenSource !== "user") push("overreach_pending", blank, { category: "overreach_pending", status: "pending" });
+  const rowLevelPhrases = evaluation.records.some((row) => row.mustNotInclude?.length);
+  if (evaluation.rules.forbiddenSource !== "user" && !rowLevelPhrases) {
+    push("overreach_pending", blank, { category: "overreach_pending", status: "pending" });
+  }
   const hasTools = evaluation.records.some((row) => Array.isArray(row.toolCalls));
   if (!hasTools) push("tools", { ...blank }, { category: "tools", status: "pending" });
   else {
@@ -359,6 +414,9 @@ export function buildBoard({ evaluation, lang, fictional }) {
     scopeLine: t(fictional ? "board.scopeSample" : "board.scopeTrial", { n: evaluation.summary.total }),
     ruleLine,
     modelLine: t("report.model"),
+    calibrationLine: evaluation.summary.review?.reviewed
+      ? t("board.calib", { ...evaluation.summary.review, total: evaluation.summary.total })
+      : "",
     materialLine: t(fictional ? "board.materialSample" : "board.materialTrial"),
     groups,
     zoneLabels: {
@@ -400,6 +458,7 @@ export function focusTarget(board, id) {
 
 export function boardToMarkdown(board) {
   const lines = [`# ${board.brandName || ""}`, "", `# ${board.doneTitle}`, "", board.scopeLine, board.ruleLine, board.modelLine, board.countLine?.affected || "", board.countLine?.hits || "", ""];
+  if (board.calibrationLine) lines.push(board.calibrationLine, "");
   for (const zone of ["hit", "review", "uncovered"]) {
     const groups = board.zones?.[zone] || [];
     if (!groups.length) continue;
@@ -429,6 +488,14 @@ export function boardToCsv(board) {
   const lines = [header.join(",")];
   lines.push(["count", "affected", board.affectedRecordCount, board.countLine?.affected || "", "", "", "", "", "", "", "", ""].map(esc).join(","));
   lines.push(["count", "hits", board.ruleHitCount, board.countLine?.hits || "", "", "", "", "", "", "", "", ""].map(esc).join(","));
+  for (const [key, text] of [
+    ["scope", board.scopeLine],
+    ["rules", board.ruleLine],
+    ["model", board.modelLine],
+    ["calibration", board.calibrationLine],
+  ]) {
+    if (text) lines.push(["meta", key, "", text, "", "", "", "", "", "", "", ""].map(esc).join(","));
+  }
   for (const zone of ["hit", "review", "uncovered"]) {
     for (const group of board.zones?.[zone] || []) {
       for (const row of group.records) {

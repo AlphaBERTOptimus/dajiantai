@@ -212,7 +212,6 @@ p { margin: 0 0 0.8em; }
 .pill-pass { color: var(--ok); border-color: var(--ok); }
 
 .check-grid, .price-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-.check-grid { grid-template-columns: repeat(4, 1fr); }
 .price-grid { grid-template-columns: repeat(2, 1fr); }
 .pilot-prep { margin: 8px 0 16px; padding-left: 1.2rem; }
 .pilot-prep li + li { margin-top: 6px; }
@@ -480,6 +479,21 @@ textarea { min-height: 88px; resize: vertical; }
   .section { padding: 40px 0; }
   .hero { padding: 32px 0 40px; }
   .honesty { padding: 18px; }
+}
+
+.review-panel { margin: 24px 0; }
+.review-list { margin: 0 0 12px; padding-left: 1.2em; }
+.review-table-wrap { overflow-x: auto; }
+.review-table { border-collapse: collapse; width: 100%; background: var(--card); }
+.review-table th,
+.review-table td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; color: var(--ink); white-space: nowrap; }
+.review-table th { color: var(--ink-soft); font-weight: 650; }
+
+@media print {
+  .site-header, .site-footer, .work-tabs, .tool-form, .btn-row, .board-controls, .review-panel .btn-row, .skip { display: none !important; }
+  .detail, .group-rows, details > * { display: block !important; }
+  body { background: #fff; }
+  .board, .review-panel { break-inside: avoid; }
 }
 
 @media (prefers-reduced-motion: reduce) {
