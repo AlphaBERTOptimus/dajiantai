@@ -46,7 +46,7 @@ On the fictional sample (24 rows, labeled 虚构示例) and on a trial file:
 - Suggestions (low overlap with the reference) are labeled 推测性建议 and do not count as failures.
 - The sample includes a v1/v2 comparison. A trial can compare a second file in the same page view. Refresh clears it.
 
-Trial limits, stated on the page: 30 rows, 200 KB for the log, 100 KB of `.txt` or `.md` notes. Templates:
+Trial limits, stated on the page: 60 rows, 200 KB for the log, 100 KB of `.txt` or `.md` notes. Templates:
 
 - `public/templates/qa-log-template.csv`
 - `public/templates/qa-log-template.jsonl`

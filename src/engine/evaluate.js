@@ -48,8 +48,23 @@ function cleanLabel(label) {
     .replace(/[的之]+$/u, "");
 }
 
+const EN_LABEL_RE = /([A-Za-z][A-Za-z ]{2,40}?)\s+(?:is|was|of)\s+(\d+(?:\.\d+)?)\s*(%|days?|years?|months?|times?|yuan)?/g;
+
 function labelNumbers(text) {
   const out = [];
+  const enRe = new RegExp(EN_LABEL_RE.source, "g");
+  let enMatch;
+  while ((enMatch = enRe.exec(text))) {
+    const label = enMatch[1].trim().toLowerCase().replace(/^(days?|years?|months?|times?|yuan)\s+(and\s+)?/, "").replace(/^and\s+/, "").replace(/^(the|a|an)\s+/, "");
+    if (label.length < 3) continue;
+    out.push({
+      label,
+      value: enMatch[2],
+      unit: (enMatch[3] || "").replace(/s$/, ""),
+      index: enMatch.index,
+      raw: enMatch[0],
+    });
+  }
   const re = new RegExp(LABEL_RE.source, "g");
   let match;
   while ((match = re.exec(text))) {
@@ -73,7 +88,7 @@ function numberTokens(text) {
   while ((match = re.exec(text))) {
     const raw = match[0];
     const after = text.slice(match.index + raw.length, match.index + raw.length + 3);
-    const unit = raw.endsWith("%") ? "%" : /^\s*(天|日|元|万|年|岁|次)/.exec(after)?.[1] || "";
+    const unit = raw.endsWith("%") ? "%" : (/^\s*(天|日|元|万|年|岁|次)/.exec(after)?.[1] || /^\s*(days?|years?|months?|times?|yuan)\b/i.exec(String(text).slice(match.index + raw.length, match.index + raw.length + 10))?.[1]?.toLowerCase().replace(/s$/, "") || "");
     out.push({ raw, unit, index: match.index });
   }
   return out;
@@ -97,7 +112,7 @@ function novelCjk(answer, reference) {
 export function assessMaterial(reference, docs) {
   const text = `${reference || ""}\n${docs || ""}`.trim();
   const present = text.length > 0;
-  const understood = /[\u4e00-\u9fff]/.test(text);
+  const understood = /[\u4e00-\u9fff]/.test(text) || (text.match(/[A-Za-z]{2,}/g) || []).length >= 3;
   return { present, understood, text };
 }
 

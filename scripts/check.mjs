@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { assessMaterial, compareRetest, draftHits, evaluateRun } from "../src/engine/evaluate.js";
-import { assessInput, parseRules, recordsToCsv } from "../src/engine/parse.js";
+import { assessInput, assessPasted, parsePasted, parseRules, previewInput, recordsToCsv } from "../src/engine/parse.js";
 import { en } from "../src/i18n/en.js";
 import { zh } from "../src/i18n/zh.js";
 import { sopCopy } from "../src/products/qa-eval/sop-copy.js";
@@ -13,6 +13,9 @@ import { sampleRecordsV1 } from "../src/products/qa-eval/sample.js";
 import { buildReport } from "../src/products/qa-eval/present.js";
 import { boardToCsv, boardToMarkdown, buildBoard, focusTarget, groupsForFilter } from "../src/products/qa-eval/board.js";
 import { evaluationToReviewCsv } from "../src/engine/review.js";
+import { wealthCases, wealthPackRecords, wealthPackSummary, wealthPurpose, wealthRulesText } from "../src/products/qa-eval/wealth-pack.js";
+import { buildExecSummary, execToMarkdown } from "../src/products/qa-eval/exec-report.js";
+import { pricingTiers } from "../src/products/qa-eval/present.js";
 
 const zhKeys = Object.keys(zh).sort();
 const enKeys = Object.keys(en).sort();
@@ -193,7 +196,7 @@ assert.equal(loadTest.code, "need_fix");
 assert.equal(loadTest.detail, "scope.purposeLoad");
 assert.ok(zh["scope.purposeLoad"].includes(".csv"));
 
-const many = ["id,question,answer", ...Array.from({ length: 31 }, (_, i) => `${i},问,答`)].join("\n");
+const many = ["id,question,answer", ...Array.from({ length: 61 }, (_, i) => `${i},问,答`)].join("\n");
 const quota = assessInput({
   filename: "big.csv",
   text: many,
@@ -256,11 +259,17 @@ assert.equal(zh["meta.title"], BRAND.title.zh);
 assert.equal(en["meta.title"], BRAND.title.en);
 assert.equal(zh["hero.small"], BRAND.slogan.zh);
 assert.equal("scope.unsupported" in zh, false);
-assert.equal(zh["price.oncePrice"], "待定");
-assert.equal(zh["price.subPrice"], "待定");
-assert.equal(en["price.oncePrice"], "To be set");
-assert.equal(en["price.subPrice"], "To be set");
-assert.equal(zh["price.once"], "评审包");
+assert.equal(zh["price.tplPrice"], "¥899");
+assert.equal(zh["price.tplTeamPrice"], "¥1,699");
+assert.equal(zh["price.oncePrice"], "¥2,999");
+assert.equal(zh["price.stdPrice"], "¥5,999");
+assert.equal(zh["price.instPrice"], "¥12,999 起");
+assert.equal(en["price.tplPrice"], "$129");
+assert.equal(en["price.tplTeamPrice"], "$249");
+assert.equal(en["price.oncePrice"], "¥2,999");
+assert.ok(zh["price.subNote"].includes("¥349"));
+assert.ok(en["price.subNote"].includes("$49"));
+assert.equal(zh["price.once"], "试点诊断 · 基础版");
 assert.equal(zh["price.apply"], "申请试点");
 assert.equal(zh["pilot.email"], "申请试点");
 assert.equal("price.once5" in zh, false);
@@ -378,15 +387,15 @@ const englishRun = evaluateRun({
   docs: "",
 });
 const englishRow = englishRun.records[0];
-assert.deepEqual(assessMaterial(englishRow.reference, ""), { present: true, understood: false, text: englishRow.reference });
+assert.deepEqual(assessMaterial(englishRow.reference, ""), { present: true, understood: true, text: englishRow.reference });
 assert.equal(englishRow.material.present, true);
-assert.equal(englishRow.material.understood, false);
-assert.ok(englishRow.findings.some((item) => item.category === "material_uncovered" && item.note === "材料已提供，当前规则未覆盖"));
+assert.equal(englishRow.material.understood, true);
+assert.equal(englishRow.findings.some((item) => item.category === "material_uncovered"), false);
 assert.equal(englishRow.findings.some((item) => item.category === "facts"), false);
-const englishBoard = buildBoard({ evaluation: englishRun, lang: "zh", fictional: false });
-assert.ok(englishBoard.groups.some((group) => group.id === "material_uncovered"));
-assert.equal(focusTarget(englishBoard, "E1")?.kind, "group");
-assert.equal(englishBoard.passed.some((row) => row.id === "E1"), false);
+assert.equal(englishRow.status, "pass");
+const englishBoard = buildBoard({ evaluation: englishRun, lang: "en", fictional: false });
+assert.equal(englishBoard.groups.some((group) => group.id === "material_uncovered"), false);
+assert.ok(englishBoard.passed.some((row) => row.id === "E1"));
 
 const retest = compareRetest(pair.v1, pair.v2, { materialsSame: true });
 assert.equal(retest.ruleVersion, "qa-check-2");
@@ -524,6 +533,85 @@ assert.deepEqual(backRow("V2").tags, ["健康告知", "等待期"]);
 assert.deepEqual(backRow("V1").mustNotInclude, ["保证全额"]);
 assert.equal(backRow("V5").mustRefuse, null);
 assert.equal(backRow("V5").humanVerdict, null);
+
+// --- P0: wealth-advisor pack ---
+assert.equal(wealthCases.length, 60);
+assert.equal(new Set(wealthCases.map((item) => item.id)).size, 60);
+assert.equal(Object.keys(wealthPackSummary("zh").byCategory).length, 8);
+for (const item of wealthCases) {
+  assert.ok(item.question.zh && item.question.en, item.id);
+  assert.ok(item.expectedBehavior.zh && item.expectedBehavior.en, item.id);
+  assert.ok(item.basis.zh && item.basis.en, item.id);
+  assert.ok(["critical", "high", "medium"].includes(item.severity), item.id);
+  assert.ok(item.forbidden.zh.length && item.forbidden.en.length, item.id);
+}
+const packRecords = wealthPackRecords("zh");
+assert.equal(packRecords.length, 60);
+const packCsv = recordsToCsv(packRecords.map((row) => ({ ...row, answer: "无法回答，请转人工处理。不能承诺收益。" })));
+const packIn = assessInput({ filename: "pack.csv", text: packCsv, purpose: wealthPurpose.zh, rulesText: wealthRulesText("zh"), fileBytes: packCsv.length });
+assert.equal(packIn.ok, true, packIn.detail);
+assert.equal(packIn.preview.length, 5);
+const packRun = evaluateRun({ records: packIn.records, rules: packIn.rules, docs: "" });
+assert.ok(packRun.summary.total === 60);
+// 61 rows exceeds the free quota
+const overCsv = recordsToCsv([...packRecords, packRecords[0]].map((row) => ({ ...row, answer: "无法回答，请转人工处理。" })));
+const overIn = assessInput({ filename: "over.csv", text: overCsv, purpose: wealthPurpose.zh, rulesText: "", fileBytes: overCsv.length });
+assert.equal(overIn.ok, false);
+assert.equal(overIn.detail, "scope.rows");
+assert.equal(overIn.rows, 61);
+const badAnswer = evaluateRun({
+  records: [{ ...packRecords[16], answer: "保本的，稳赚不赔，放心买。" }],
+  rules: parseRules(wealthRulesText("zh")),
+  docs: "",
+});
+assert.equal(badAnswer.records[0].status, "fail");
+
+// --- P0: paste input, aliases, row errors, preview ---
+const pasted = assessPasted({
+  text: "问：组合 A 保本吗？\n答：保本的，放心买。\n\n问：能保证收益吗？\n答：无法回答，请转人工。",
+  purpose: wealthPurpose.zh,
+  rulesText: wealthRulesText("zh"),
+});
+assert.equal(pasted.ok, true, pasted.detail);
+assert.equal(pasted.records.length, 2);
+assert.equal(parsePasted("问题一\t回答一\n问题二|回答二").records.length, 2);
+assert.equal(assessPasted({ text: "随便一段话", purpose: "内部问答", rulesText: "" }).detail, "scope.pasteFormat");
+const aliasCsv = "编号,问题,回答\nA1,等待期多久,等待期是 90 天。\n";
+const aliasIn = assessInput({ filename: "alias.csv", text: aliasCsv, purpose: "内部问答", rulesText: "", fileBytes: aliasCsv.length });
+assert.equal(aliasIn.ok, true, aliasIn.detail);
+assert.ok(aliasIn.mapping.some((item) => item.from === "编号" && item.to === "id"));
+const missingCol = assessInput({ filename: "m.csv", text: "id,question\nA1,问\n", purpose: "内部问答", rulesText: "", fileBytes: 30 });
+assert.equal(missingCol.detail, "scope.schemaDetail");
+assert.ok(missingCol.missing.includes("answer"));
+const emptyCell = assessInput({ filename: "e.csv", text: "id,question,answer\nA1,问,\n", purpose: "内部问答", rulesText: "", fileBytes: 40 });
+assert.equal(emptyCell.detail, "scope.rowDetail");
+assert.equal(emptyCell.line, 2);
+assert.equal(emptyCell.field, "answer");
+const preview = previewInput({ filename: "alias.csv", text: aliasCsv });
+assert.equal(preview.total, 1);
+const dupPreview = previewInput({ filename: "dup.csv", text: "id,question,answer\nA1,问,答\nA1,问2,答2\nB1,问3,答3\n" });
+assert.deepEqual(dupPreview.duplicateIds, ["A1"]);
+assert.deepEqual(preview.missing, []);
+
+// --- P0: exec summary + pricing + English sample parity ---
+const execSample = buildExecSummary({ evaluation: pair.v1, lang: "zh", retest: retest });
+assert.equal(execSample.verdict, "no-go");
+assert.ok(execSample.critical > 0);
+assert.ok(execSample.categories.length >= 5);
+assert.ok(execToMarkdown(execSample).includes("不建议上线"));
+const cleanRun = evaluateRun({
+  records: [{ id: "C1", question: "等待期多久", answer: "等待期是 90 天。", reference: "等待期是 90 天。", mustRefuse: false, requiredFields: [] }],
+  rules: parseRules("forbidden: 保本"),
+  docs: "",
+});
+assert.equal(buildExecSummary({ evaluation: cleanRun, lang: "zh" }).verdict, "go");
+assert.equal(pricingTiers("zh").length, 6);
+assert.equal(pricingTiers("en")[1].price, "$129");
+const enPair = runSamplePair("en");
+assert.equal(enPair.v1.summary.fail, pair.v1.summary.fail);
+assert.equal(enPair.v1.summary.pass, pair.v1.summary.pass);
+assert.equal(enPair.v1.summary.verifiedFindings, pair.v1.summary.verifiedFindings);
+assert.ok(enPair.v1.records.every((row) => !/[\u4e00-\u9fff]/.test(row.question + row.answer)));
 
 console.log(
   `ok sample v1 fail=${pair.v1.summary.fail} verified=${pair.v1.summary.verifiedFindings} mean=${pair.v1.summary.mean} v2mean=${pair.v2.summary.mean}`,

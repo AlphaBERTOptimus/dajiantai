@@ -1,4 +1,4 @@
-import { assessInput, recordsToCsv } from "../engine/parse.js";
+import { assessInput, assessPasted, previewInput, recordsToCsv } from "../engine/parse.js";
 import { compareRetest, evaluateRun } from "../engine/evaluate.js";
 import { evaluationToReviewCsv } from "../engine/review.js";
 import { RULE_VERSION } from "../limits.js";
@@ -10,6 +10,8 @@ import { pageHref } from "../routes.js";
 import { downloadText, h } from "../ui/dom.js";
 import { renderBoard } from "../ui/kit.js";
 import { renderReviewPanel } from "./review-panel.js";
+import { buildExecSummary, execToMarkdown } from "../products/qa-eval/exec-report.js";
+import { wealthPackRecords, wealthPurpose, wealthRulesText } from "../products/qa-eval/wealth-pack.js";
 
 function readFile(file) {
   return new Promise((resolve, reject) => {
@@ -36,6 +38,7 @@ export function renderWorkspace(main, ctx, view) {
   const resultHost = h("div", { id: "run-result" });
   const errorHost = h("div", { id: "run-error" });
   const reviewHost = h("div", { id: "review-host" });
+  const execHost = h("div", { id: "exec-host" });
 
   const showError = (code, detail, extra) => {
     errorHost.replaceChildren(
@@ -45,6 +48,7 @@ export function renderWorkspace(main, ctx, view) {
     );
     resultHost.replaceChildren();
     reviewHost.replaceChildren();
+    execHost.replaceChildren();
   };
 
   const retestList = (title, ids) =>
@@ -71,8 +75,32 @@ export function renderWorkspace(main, ctx, view) {
     ]);
   };
 
+  const renderExec = (evaluation) => {
+    const exec = buildExecSummary({ evaluation, lang: ctx.lang, retest: ctx.retest || null });
+    ctx.exec = exec;
+    execHost.replaceChildren(
+      h("section", { class: `exec-report exec-${exec.verdict}`, id: "exec-report" }, [
+        h("p", { class: "kicker", text: exec.labels.title }),
+        h("h2", { class: "exec-verdict", text: exec.verdictLabel }),
+        h("p", { text: exec.verdictNote }),
+        h("ul", { class: "exec-metrics" }, [
+          h("li", { text: `${exec.labels.passRate}：${exec.passRate}%（${exec.pass}/${exec.total}）` }),
+          h("li", { text: `${exec.labels.critical}：${exec.critical}${exec.criticalIds.length ? `（${exec.criticalIds.join("、")}）` : ""}` }),
+          ...(exec.categories.length
+            ? [h("li", { text: `${exec.labels.categories}：${exec.categories.map((item) => `${item.label} ${item.count}`).join(" · ")}` })]
+            : []),
+          ...(exec.retest
+            ? [h("li", { text: `${exec.labels.retest}：${exec.labels.resolved} ${exec.retest.resolved} · ${exec.labels.still} ${exec.retest.still} · ${exec.labels.introduced} ${exec.retest.introduced}` })]
+            : []),
+        ]),
+        h("p", { class: "help", text: exec.caveat }),
+      ]),
+    );
+  };
+
   const showReport = (evaluation, { fictional, scroll = false }) => {
     errorHost.replaceChildren();
+    renderExec(evaluation);
     if (fictional) reviewHost.replaceChildren();
     else {
       reviewHost.replaceChildren(
@@ -158,7 +186,7 @@ export function renderWorkspace(main, ctx, view) {
           ctx.board.openRecord = ctx.board.openRecord === key ? "" : key;
           paint();
         },
-        exportMd: () => downloadText(`${BRAND.fileSlug}-fix-list.md`, boardToMarkdown(board), "text/markdown;charset=utf-8"),
+        exportMd: () => downloadText(`${BRAND.fileSlug}-fix-list.md`, `${execToMarkdown(ctx.exec)}\n${boardToMarkdown(board)}`, "text/markdown;charset=utf-8"),
         exportCsv: () => downloadText(`${BRAND.fileSlug}-fix-list.csv`, boardToCsv(board), "text/csv;charset=utf-8"),
         print: () => window.print(),
         onRetest: (id) => {
@@ -189,23 +217,30 @@ export function renderWorkspace(main, ctx, view) {
     }
   };
 
-  const runTrial = async (file, { purpose, rulesText, docFile, docText, slot }) => {
-    const text = await readFile(file);
+  const runTrial = async (file, { purpose, rulesText, docFile, docText, slot, pastedText }) => {
     let notes = docText || "";
     if (docFile) notes = `${notes}\n${await readFile(docFile)}`.trim();
-    const assessed = assessInput({
-      filename: file.name,
-      text,
-      purpose,
-      rulesText,
-      docName: docFile?.name || "",
-      docText: notes,
-      fileBytes: file.size,
-      docBytes: docFile?.size || notes.length,
-    });
+    const assessed = pastedText != null
+      ? assessPasted({ text: pastedText, purpose, rulesText, docText: notes })
+      : assessInput({
+          filename: file.name,
+          text: await readFile(file),
+          purpose,
+          rulesText,
+          docName: docFile?.name || "",
+          docText: notes,
+          fileBytes: file.size,
+          docBytes: docFile?.size || notes.length,
+        });
     if (!assessed.ok) {
       ctx.trial.error = assessed;
-      showError(assessed.code, assessed.detail, { n: assessed.rows });
+      showError(assessed.code, assessed.detail, {
+        n: assessed.rows,
+        rows: assessed.rows,
+        missing: assessed.missing,
+        line: assessed.line,
+        field: assessed.field,
+      });
       return;
     }
     const rulesForRun = slot === "b" && ctx.trial.rulesParsed ? ctx.trial.rulesParsed : assessed.rules;
@@ -241,7 +276,13 @@ export function renderWorkspace(main, ctx, view) {
   if (view === "sample" || view === "sop") {
     showReport(ctx.sample.v1, { fictional: true });
   } else if (ctx.trial.error && !ctx.trial.a) {
-    showError(ctx.trial.error.code, ctx.trial.error.detail, { n: ctx.trial.error.rows });
+    showError(ctx.trial.error.code, ctx.trial.error.detail, {
+      n: ctx.trial.error.rows,
+      rows: ctx.trial.error.rows,
+      missing: ctx.trial.error.missing,
+      line: ctx.trial.error.line,
+      field: ctx.trial.error.field,
+    });
   } else if (ctx.trial.a) {
     showReport(ctx.trial.a, { fictional: false });
   }
@@ -259,6 +300,51 @@ export function renderWorkspace(main, ctx, view) {
   if (ctx.trial.rules) rules.value = ctx.trial.rules;
 
   const docs = h("textarea", { id: "docs", name: "docs", rows: "3" });
+  const paste = h("textarea", { id: "paste", name: "paste", rows: "6" });
+  paste.placeholder = t("work.pastePh");
+  const previewHost = h("div", { id: "import-preview" });
+  const packNote = h("p", { class: "help", id: "pack-note" });
+  const applyPack = () => {
+    purpose.value = wealthPurpose[ctx.lang] || wealthPurpose.zh;
+    rules.value = wealthRulesText(ctx.lang);
+    ctx.trial.rules = rules.value;
+    packNote.textContent = t("work.packApplied");
+  };
+  try {
+    if (sessionStorage.getItem("dajiantai-pack") === "wealth") {
+      sessionStorage.removeItem("dajiantai-pack");
+      applyPack();
+    }
+  } catch {
+    /* storage is optional */
+  }
+  const renderPreview = (preview) => {
+    if (!preview) {
+      previewHost.replaceChildren();
+      return;
+    }
+    const mapping = preview.mapping.map((item) => (item.from === item.to ? item.to : `${item.from}→${item.to}`)).join(" · ");
+    previewHost.replaceChildren(
+      h("section", { class: "import-preview" }, [
+        h("h3", { text: t("work.preview") }),
+        h("p", { class: "help", text: t("work.previewRows", { n: preview.total, shown: preview.rows.length }) }),
+        h("p", { class: "help", text: t("work.previewMapping", { mapping }) }),
+        preview.missing.length
+          ? h("p", { class: "banner", text: t("work.previewMissing", { missing: preview.missing.join(", ") }) })
+          : null,
+        preview.duplicateIds?.length
+          ? h("p", { class: "banner", text: t("work.previewDuplicate", { ids: preview.duplicateIds.join(", ") }) })
+          : null,
+        h(
+          "ol",
+          { class: "preview-list" },
+          preview.rows.map((row) =>
+            h("li", { text: `${row.id || "—"} · ${row.question.slice(0, 60)} → ${row.answer.slice(0, 60)}` }),
+          ),
+        ),
+      ]),
+    );
+  };
   const file = h("input", { id: "log-file", name: "log", type: "file", accept: ".csv,.jsonl,text/csv,application/jsonl" });
   const docFile = h("input", { id: "doc-file", name: "doc", type: "file", accept: ".txt,.md,text/plain" });
 
@@ -270,7 +356,21 @@ export function renderWorkspace(main, ctx, view) {
     ]),
     h("p", { class: "help", text: t("work.templateNote") }),
     h("p", { class: "help", text: t("work.columns") }),
+    h("div", { class: "btn-row" }, [
+      h("button", { class: "btn btn-dark", type: "button", id: "apply-pack", text: t("work.packUse"), onclick: applyPack }),
+      h("button", {
+        class: "btn btn-line",
+        type: "button",
+        text: t("work.packDownload"),
+        onclick: () =>
+          downloadText(`${BRAND.fileSlug}-wealth-pack-60.csv`, recordsToCsv(wealthPackRecords(ctx.lang)), "text/csv;charset=utf-8"),
+      }),
+    ]),
+    packNote,
     h("label", { for: "log-file", class: "file-picker" }, [h("span", { class: "file-face", text: t("work.file") }), file]),
+    previewHost,
+    h("label", { for: "paste" }, [h("span", { text: t("work.paste") }), paste]),
+    h("p", { class: "help", text: t("work.pasteHelp") }),
     h("label", { for: "purpose" }, [h("span", { text: t("work.purpose") }), purpose]),
     h("label", { for: "rules" }, [h("span", { text: t("work.rules") }), rules]),
     h("p", { class: "help", text: t("work.rulesHelp") }),
@@ -282,14 +382,34 @@ export function renderWorkspace(main, ctx, view) {
       text: t("work.run"),
     }),
   ]);
+  file.addEventListener("change", async () => {
+    const picked = file.files?.[0];
+    if (!picked) return renderPreview(null);
+    renderPreview(previewInput({ filename: picked.name, text: await readFile(picked) }));
+  });
+  paste.addEventListener("input", () => {
+    if (paste.value.trim()) renderPreview(previewInput({ filename: "", text: paste.value }));
+    else renderPreview(null);
+  });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const picked = file.files?.[0];
+    ctx.trial.rules = rules.value;
+    if (!picked && paste.value.trim()) {
+      await runTrial(null, {
+        purpose: purpose.value,
+        rulesText: rules.value,
+        docFile: docFile.files?.[0] || null,
+        docText: docs.value,
+        slot: "a",
+        pastedText: paste.value,
+      });
+      return;
+    }
     if (!picked) {
       showError("format", "scope.filetype");
       return;
     }
-    ctx.trial.rules = rules.value;
     await runTrial(picked, {
       purpose: purpose.value,
       rulesText: rules.value,
@@ -363,6 +483,7 @@ export function renderWorkspace(main, ctx, view) {
       view === "trial" ? revisedForm : null,
       errorHost,
       progressHost,
+      execHost,
       reviewHost,
       resultHost,
     ]),

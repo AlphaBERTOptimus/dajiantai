@@ -1,14 +1,25 @@
 import { compareEvaluations, evaluateRun } from "../../engine/evaluate.js";
 import { parseRules } from "../../engine/parse.js";
-import { samplePurpose, sampleRecordsV1, sampleRecordsV2, sampleRulesText } from "./sample.js";
+import {
+  samplePurpose,
+  samplePurposeEn,
+  sampleRecordsV1,
+  sampleRecordsV1En,
+  sampleRecordsV2,
+  sampleRecordsV2En,
+  sampleRulesText,
+  sampleRulesTextEn,
+} from "./sample.js";
 
-export function runSamplePair() {
-  const rules = parseRules(sampleRulesText);
-  const v1 = evaluateRun({ records: sampleRecordsV1, rules, docs: "" });
-  const v2 = evaluateRun({ records: sampleRecordsV2, rules, docs: "" });
+export function runSamplePair(lang = "zh") {
+  const en = lang === "en";
+  const rulesText = en ? sampleRulesTextEn : sampleRulesText;
+  const rules = parseRules(rulesText);
+  const v1 = evaluateRun({ records: en ? sampleRecordsV1En : sampleRecordsV1, rules, docs: "" });
+  const v2 = evaluateRun({ records: en ? sampleRecordsV2En : sampleRecordsV2, rules, docs: "" });
   return {
-    purpose: samplePurpose,
-    rulesText: sampleRulesText,
+    purpose: en ? samplePurposeEn : samplePurpose,
+    rulesText,
     v1,
     v2,
     comparison: compareEvaluations(v1, v2),

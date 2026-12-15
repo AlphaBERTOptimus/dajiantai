@@ -16,7 +16,7 @@ function brandIcon() {
   return svg;
 }
 
-const sample = runSamplePair();
+const sampleByLang = { zh: runSamplePair("zh"), en: runSamplePair("en") };
 const state = {
   lang: "zh",
   trial: { a: null, b: null, error: null, purpose: "", rules: "" },
@@ -133,7 +133,13 @@ function render() {
       h("div", {}, [h("p", { class: "founder-name", text: BRAND.name[state.lang] }), h("p", { text: t("footer.legal") })]),
       h("div", {}, [
         h("p", { text: t("footer.privacy") }),
-        h("a", { href: pageHref(state.lang, "#top"), text: t("footer.top") }),
+        h("p", {}, [
+          h("a", { href: pageHref(state.lang, "#trust"), text: t("trust.title") }),
+          document.createTextNode(" · "),
+          h("a", { href: pageHref(state.lang, "#pricing"), text: t("nav.pricing") }),
+          document.createTextNode(" · "),
+          h("a", { href: pageHref(state.lang, "#top"), text: t("footer.top") }),
+        ]),
       ]),
     ]),
   ]);
@@ -146,7 +152,7 @@ function render() {
     footer,
   );
 
-  const ctx = { lang: state.lang, sample, trial: state.trial, focus: route.focus, board: state.board };
+  const ctx = { lang: state.lang, sample: sampleByLang[state.lang], trial: state.trial, focus: route.focus, board: state.board };
   if (!state.board) state.board = { filter: "issues", openGroups: new Set(), openRecord: "", retest: new Set(), lastFocus: "" };
   ctx.board = state.board;
   if (route.view === "home") renderHome(main, ctx);

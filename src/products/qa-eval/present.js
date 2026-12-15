@@ -319,9 +319,15 @@ export function homeLoop(lang) {
 export function pricingTiers(lang) {
   const t = translate(lang);
   const apply = mailtoHref(t("pilot.mailSubject"), t("pilot.mailBody"));
-  const paid = apply
-    ? { action: "apply", actionLabel: t("price.apply"), href: apply }
-    : { action: "apply", actionLabel: t("price.apply"), href: "" };
+  const paid = { action: "apply", actionLabel: t("price.apply"), href: apply };
+  const tier = (id, prefix, items) => ({
+    id,
+    name: t(`${prefix}`),
+    price: t(`${prefix}Price`),
+    detail: t(`${prefix}Detail`),
+    items: items.map((n) => t(`${prefix}${n}`)),
+    ...paid,
+  });
   return [
     {
       id: "free",
@@ -333,21 +339,10 @@ export function pricingTiers(lang) {
       actionLabel: t("price.freeCta"),
       href: pageHref(lang, "sample"),
     },
-    {
-      id: "once",
-      name: t("price.once"),
-      price: t("price.oncePrice"),
-      detail: t("price.onceDetail"),
-      items: [t("price.once1"), t("price.once2"), t("price.once3"), t("price.once4")],
-      ...paid,
-    },
-    {
-      id: "sub",
-      name: t("price.sub"),
-      price: t("price.subPrice"),
-      detail: t("price.subDetail"),
-      items: [t("price.sub1"), t("price.sub2"), t("price.sub3"), t("price.sub4")],
-      ...paid,
-    },
+    tier("tpl", "price.tpl", [1, 2, 3, 4]),
+    tier("tplTeam", "price.tplTeam", [1, 2, 3, 4]),
+    tier("pilotBasic", "price.once", [1, 2, 3, 4]),
+    tier("pilotStd", "price.std", [1, 2, 3, 4]),
+    tier("pilotInst", "price.inst", [1, 2, 3, 4]),
   ];
 }

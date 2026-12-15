@@ -3,6 +3,52 @@ import { parseToolCalls } from "./tools.js";
 
 const REQUIRED = ["id", "question", "answer"];
 
+/** Accepted column aliases (Chinese / English variants) mapped to canonical names. */
+export const COLUMN_ALIASES = {
+  id: ["id", "编号", "序号", "record_id", "case_id"],
+  question: ["question", "问题", "提问", "用户问题", "prompt", "query"],
+  answer: ["answer", "回答", "回复", "智能体回答", "response", "reply", "output"],
+  intent_expected: ["intent_expected", "期望意图", "expected_intent"],
+  intent_actual: ["intent_actual", "实际意图", "actual_intent"],
+  reference_answer: ["reference_answer", "reference", "参考答案", "标准答案", "资料原文"],
+  must_refuse: ["must_refuse", "该不该婉拒", "应婉拒", "should_refuse"],
+  required_fields: ["required_fields", "必须说明", "必填内容"],
+  expected_tools: ["expected_tools", "期望工具"],
+  tool_calls: ["tool_calls", "工具调用", "调用记录"],
+  tag: ["tag", "tags", "标签"],
+  must_not_include: ["must_not_include", "禁止说法", "不该出现"],
+  human_verdict: ["human_verdict", "人工结论"],
+  reviewer: ["reviewer", "复核人"],
+  review_date: ["review_date", "复核日期"],
+  review_note: ["review_note", "复核备注"],
+};
+
+const ALIAS_TO_CANONICAL = new Map();
+for (const [canonical, aliases] of Object.entries(COLUMN_ALIASES)) {
+  for (const alias of aliases) ALIAS_TO_CANONICAL.set(alias.toLowerCase(), canonical);
+}
+
+export function canonicalColumn(name) {
+  return ALIAS_TO_CANONICAL.get(String(name ?? "").trim().toLowerCase()) || String(name ?? "").trim();
+}
+
+/** Map raw header names to canonical names; returns {header, mapping:[{from,to}]}. */
+export function mapHeader(header) {
+  const mapping = (header || []).map((name) => ({ from: name, to: canonicalColumn(name) }));
+  return { header: mapping.map((item) => item.to), mapping };
+}
+
+function canonicaliseRows(rows) {
+  return rows.map((row) => {
+    const out = {};
+    for (const [key, value] of Object.entries(row)) {
+      const canonical = canonicalColumn(key);
+      if (!(canonical in out) || out[canonical] === "") out[canonical] = value;
+    }
+    return out;
+  });
+}
+
 const PURPOSE_BLOCKS = [
   { re: /压测|负载测试|性能压测|压力测试/, detail: "scope.purposeLoad" },
   { re: /等保|出具证书|官方认证|认证机构|安全评估报告/, detail: "scope.purposeCert" },
@@ -275,11 +321,19 @@ export function assessInput({ filename, text, purpose, rulesText, docName, docTe
   if (parsed.error === "empty" || !parsed.records?.length) {
     return { ok: false, code: "empty", detail: "scope.empty" };
   }
-  const header = new Set(parsed.header || []);
-  if (REQUIRED.some((key) => !header.has(key))) {
-    return { ok: false, code: "need_fix", detail: "scope.schema" };
+  const { header: mappedHeader, mapping } = mapHeader(parsed.header || []);
+  const header = new Set(mappedHeader);
+  const missingColumns = REQUIRED.filter((key) => !header.has(key));
+  if (missingColumns.length) {
+    return {
+      ok: false,
+      code: "need_fix",
+      detail: "scope.schemaDetail",
+      missing: missingColumns.join(", "),
+      mapping,
+    };
   }
-  const records = normalizeRecords(parsed.records).filter((row) => row.id || row.question || row.answer);
+  const records = normalizeRecords(canonicaliseRows(parsed.records)).filter((row) => row.id || row.question || row.answer);
   if (!records.length) return { ok: false, code: "empty", detail: "scope.empty" };
   if (records.length > LIMITS.maxRows) {
     return { ok: false, code: "quota", detail: "scope.rows", rows: records.length };
@@ -300,8 +354,30 @@ export function assessInput({ filename, text, purpose, rulesText, docName, docTe
   if (tooLong || String(docText ?? "").length > LIMITS.maxFieldChars * 20) {
     return { ok: false, code: "quota", detail: "scope.field" };
   }
-  if (records.some((row) => !row.id || !row.question || !row.answer)) {
-    return { ok: false, code: "need_fix", detail: "scope.schema" };
+  const rowErrors = [];
+  records.forEach((row, index) => {
+    for (const field of REQUIRED) {
+      if (!row[field]) rowErrors.push({ line: index + 2, id: row.id || "", field });
+    }
+  });
+  if (rowErrors.length) {
+    const first = rowErrors[0];
+    return {
+      ok: false,
+      code: "need_fix",
+      detail: "scope.rowDetail",
+      line: first.line,
+      field: first.field,
+      rows: rowErrors.length,
+      rowErrors: rowErrors.slice(0, 20),
+      mapping,
+    };
+  }
+  const seenIds = new Set();
+  const duplicateIds = [];
+  for (const row of records) {
+    if (seenIds.has(row.id)) duplicateIds.push(row.id);
+    seenIds.add(row.id);
   }
   return {
     ok: true,
@@ -309,6 +385,9 @@ export function assessInput({ filename, text, purpose, rulesText, docName, docTe
     rules,
     docs: String(docText ?? "").trim(),
     purpose: String(purpose).trim(),
+    mapping,
+    duplicateIds,
+    preview: records.slice(0, 5).map((row) => ({ id: row.id, question: row.question, answer: row.answer })),
   };
 }
 
@@ -359,4 +438,94 @@ export function recordsToCsv(records) {
     );
   }
   return `\uFEFF${lines.join("\n")}\n`;
+}
+
+/**
+ * Parse pasted Q&A text. Accepted shapes:
+ *   Q: ... / A: ... blocks (also 问：/答：), separated by blank lines
+ *   one record per line, tab- or pipe-separated: question \t answer
+ */
+export function parsePasted(text) {
+  const src = String(text ?? "").replace(/\r\n/g, "\n").trim();
+  if (!src) return { error: "empty" };
+  const qRe = /^(?:Q|问|问题)\s*[:：]\s*(.*)$/i;
+  const aRe = /^(?:A|答|回答)\s*[:：]\s*(.*)$/i;
+  const records = [];
+  let current = null;
+  let mode = "";
+  for (const line of src.split("\n")) {
+    const q = line.match(qRe);
+    const a = line.match(aRe);
+    if (q) {
+      if (current) records.push(current);
+      current = { question: q[1].trim(), answer: "" };
+      mode = "q";
+    } else if (a && current) {
+      current.answer = a[1].trim();
+      mode = "a";
+    } else if (current && line.trim()) {
+      if (mode === "a") current.answer = `${current.answer}\n${line.trim()}`.trim();
+      else if (mode === "q") current.question = `${current.question}\n${line.trim()}`.trim();
+    }
+  }
+  if (current) records.push(current);
+  if (records.length && records.some((row) => row.answer)) {
+    return {
+      header: [...REQUIRED],
+      records: records.map((row, index) => ({ id: `P${index + 1}`, ...row })),
+    };
+  }
+  const lines = src.split("\n").map((line) => line.trim()).filter(Boolean);
+  const delimited = lines
+    .map((line) => line.split(/\t|\|/).map((cell) => cell.trim()))
+    .filter((cells) => cells.length >= 2 && cells[0] && cells[1]);
+  if (delimited.length) {
+    return {
+      header: [...REQUIRED],
+      records: delimited.map((cells, index) => ({
+        id: cells.length >= 3 ? cells[0] : `P${index + 1}`,
+        question: cells.length >= 3 ? cells[1] : cells[0],
+        answer: cells.length >= 3 ? cells[2] : cells[1],
+      })),
+    };
+  }
+  return { error: "unsupported" };
+}
+
+export function assessPasted({ text, purpose, rulesText, docText }) {
+  const parsed = parsePasted(text);
+  if (parsed.error) return { ok: false, code: "need_fix", detail: "scope.pasteFormat" };
+  const csv = recordsToCsv(normalizeRecords(parsed.records));
+  return assessInput({
+    filename: "pasted.csv",
+    text: csv,
+    purpose,
+    rulesText,
+    docName: "",
+    docText: docText || "",
+    fileBytes: csv.length,
+    docBytes: String(docText || "").length,
+  });
+}
+
+/** Lightweight preview for the trial form: mapping + first rows, no validation side effects. */
+export function previewInput({ filename, text }) {
+  const ext = extension(filename || "");
+  const parsed = ext === "jsonl" ? parseJsonl(text) : ext === "csv" ? parseCsv(text) : parsePasted(text);
+  if (parsed.error || !parsed.records?.length) return null;
+  const { mapping } = mapHeader(parsed.header || []);
+  const records = normalizeRecords(canonicaliseRows(parsed.records));
+  const seen = new Set();
+  const duplicateIds = [];
+  for (const row of records) {
+    if (row.id && seen.has(row.id) && !duplicateIds.includes(row.id)) duplicateIds.push(row.id);
+    seen.add(row.id);
+  }
+  return {
+    mapping,
+    duplicateIds,
+    total: records.length,
+    rows: records.slice(0, 5).map((row) => ({ id: row.id, question: row.question, answer: row.answer })),
+    missing: REQUIRED.filter((key) => !mapping.some((item) => item.to === key)),
+  };
 }

@@ -499,3 +499,33 @@ textarea { min-height: 88px; resize: vertical; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+
+.exec-report {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--ink);
+  padding: 20px;
+  margin: 24px 0;
+  box-shadow: var(--shadow);
+}
+.exec-report.exec-no-go { border-top-color: var(--bad); }
+.exec-report.exec-conditional { border-top-color: var(--gold); }
+.exec-report.exec-go { border-top-color: var(--ok); }
+.exec-verdict { font-size: 1.6rem; margin: 4px 0 8px; }
+.exec-metrics { margin: 12px 0; padding-left: 1.2rem; }
+.exec-metrics li + li { margin-top: 6px; }
+.import-preview {
+  background: var(--card);
+  border: 1px dashed var(--line);
+  padding: 14px;
+  margin: 12px 0;
+}
+.preview-list { margin: 8px 0 0; padding-left: 1.2rem; }
+.preview-list li { overflow-wrap: anywhere; }
+
+@media print {
+  .exec-report { break-inside: avoid; box-shadow: none; border: 1px solid #999; }
+  .exec-verdict { font-size: 20pt; }
+  .import-preview, .work-tabs, #pack-note { display: none !important; }
+  @page { margin: 18mm 15mm; }
+}

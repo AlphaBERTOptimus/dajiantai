@@ -1,5 +1,5 @@
 export const LIMITS = {
-  maxRows: 30,
+  maxRows: 60,
   maxFileBytes: 200 * 1024,
   maxDocBytes: 100 * 1024,
   maxFieldChars: 2000,

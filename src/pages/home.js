@@ -4,6 +4,10 @@ import { renderPricing, renderSampleCard } from "../ui/kit.js";
 import { buildBoard } from "../products/qa-eval/board.js";
 import { pricingTiers, translate } from "../products/qa-eval/present.js";
 import { pageHref } from "../routes.js";
+import { recordsToCsv } from "../engine/parse.js";
+import { wealthPackRecords, wealthPackSummary } from "../products/qa-eval/wealth-pack.js";
+import { BRAND } from "../brand.js";
+import { downloadText } from "../ui/dom.js";
 
 function pilotSection(t) {
   if (!CONTACT.email && !CONTACT.wechatQr) return null;
@@ -128,14 +132,66 @@ export function renderHome(main, ctx) {
         h("h2", { text: t("price.title") }),
         h("p", { class: "lede", text: t("price.lede") }),
         priceHost,
+        h("p", { class: "support-note", text: t("price.subNote") }),
         h("p", { class: "support-note", text: t("price.support") }),
+        h("div", { class: "btn-row" }, [
+          h("a", { class: "btn btn-line", href: pageHref(ctx.lang, "sample"), text: t("price.sampleReport") }),
+        ]),
         h("p", { id: "pay-live", class: "live", role: "status", text: t("price.notOpen") }),
       ]),
     ]),
     ...(pilot ? [pilot] : []),
-    h("section", { class: "section", id: "bounds" }, [
+    h("section", { class: "section", id: "pack" }, [
       h("div", { class: "wrap" }, [
         h("p", { class: "kicker", text: "04" }),
+        h("h2", { text: t("pack.title") }),
+        h("p", { class: "lede", text: t("pack.lede") }),
+        h(
+          "ul",
+          { class: "bound-list" },
+          Object.entries(wealthPackSummary(ctx.lang).byCategory).map(([label, n]) =>
+            h("li", { text: `${label} · ${n}` }),
+          ),
+        ),
+        h("p", { class: "help", text: t("pack.note") }),
+        h("div", { class: "btn-row" }, [
+          h("button", {
+            class: "btn btn-dark",
+            type: "button",
+            text: t("pack.download"),
+            onclick: () =>
+              downloadText(`${BRAND.fileSlug}-wealth-pack-60.csv`, recordsToCsv(wealthPackRecords(ctx.lang)), "text/csv;charset=utf-8"),
+          }),
+          h("a", {
+            class: "btn btn-gold",
+            href: pageHref(ctx.lang, "trial"),
+            text: t("pack.use"),
+            onclick: () => {
+              try {
+                sessionStorage.setItem("dajiantai-pack", "wealth");
+              } catch {
+                /* storage is optional; the trial page has the same button */
+              }
+            },
+          }),
+        ]),
+      ]),
+    ]),
+    h("section", { class: "section", id: "trust" }, [
+      h("div", { class: "wrap" }, [
+        h("p", { class: "kicker", text: "05" }),
+        h("h2", { text: t("trust.title") }),
+        h("div", { class: "check-grid" }, [
+          h("article", {}, [h("h3", { text: t("trust.privacyT") }), h("p", { text: t("trust.privacyB") })]),
+          h("article", {}, [h("h3", { text: t("trust.termsT") }), h("p", { text: t("trust.termsB") })]),
+          h("article", {}, [h("h3", { text: t("trust.refundT") }), h("p", { text: t("trust.refundB") })]),
+          h("article", {}, [h("h3", { text: t("trust.dataT") }), h("p", { text: t("trust.dataB") })]),
+        ]),
+      ]),
+    ]),
+    h("section", { class: "section", id: "bounds" }, [
+      h("div", { class: "wrap" }, [
+        h("p", { class: "kicker", text: "06" }),
         h("h2", { text: t("bounds.title") }),
         h(
           "ul",
