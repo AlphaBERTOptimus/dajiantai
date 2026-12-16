@@ -34,3 +34,26 @@ services:
       - path: /assets/*
         name: Cache-Control
         value: public, max-age=31536000, immutable
+  # 评测 API：与静态站分离的独立 Node 服务，删除本段即可回滚，不影响静态站。
+  - type: web
+    runtime: node
+    name: dajiantai-api
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: node api/server.mjs
+    healthCheckPath: /healthz
+    envVars:
+      - key: DAJIANTAI_API_KEYS
+        sync: false
+      - key: INTENT_MODEL_A_API_KEY
+        sync: false
+      - key: INTENT_MODEL_A_MODEL
+        sync: false
+      - key: INTENT_MODEL_A_BASE_URL
+        sync: false
+      - key: INTENT_MODEL_B_API_KEY
+        sync: false
+      - key: INTENT_MODEL_B_MODEL
+        sync: false
+      - key: INTENT_MODEL_B_BASE_URL
+        sync: false

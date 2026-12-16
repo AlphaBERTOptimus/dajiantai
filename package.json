@@ -7,6 +7,8 @@
   },
   "scripts": {
     "check": "node scripts/check.mjs",
+    "check:api": "node scripts/check-api.mjs",
+    "api": "node api/server.mjs",
     "dev": "vite --host 0.0.0.0 --port 5173",
     "build": "node scripts/check.mjs && vite build && node scripts/emit-routes.mjs",
     "preview": "vite preview --host 0.0.0.0 --port 4173 --strictPort",

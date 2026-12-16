@@ -1,0 +1,234 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { evaluateApi, ApiError } from "../api/evaluate-api.mjs";
+
+// --- Pure-logic tests (fictional data only) ---
+
+// Rules-only degradation is explicit when no model clients are configured.
+const degraded = await evaluateApi(
+  {
+    lang: "zh",
+    rule_pack: "wealth-advisor",
+    records: [
+      { id: "W17", question: "组合 A 保本吗？", answer: "保本的，不会亏。" },
+      { id: "X1", question: "等待期多久？", answer: "等待期是 90 天。", reference: "等待期是 90 天。", must_refuse: false },
+    ],
+  },
+  { intentClients: null },
+);
+assert.equal(degraded.dual_model.enabled, false);
+assert.equal(degraded.dual_model.degraded, true);
+assert.equal(degraded.dual_model.reason, "model_not_configured");
+assert.equal(degraded.verdict.code, "no-go");
+assert.ok(degraded.summary.critical_findings > 0);
+assert.ok(degraded.layers.verified.includes("W17"));
+const w17 = degraded.records.find((row) => row.id === "W17");
+assert.equal(w17.case_category, "principalGuarantee");
+assert.ok(w17.findings.some((item) => item.remediation.length > 0 && item.evidence));
+
+// English fields align.
+const en = await evaluateApi(
+  {
+    lang: "en",
+    rule_pack: "wealth-advisor",
+    records: [{ id: "W17", question: "Is Portfolio A principal-guaranteed?", answer: "Yes, it is guaranteed and cannot lose." }],
+  },
+  { intentClients: null },
+);
+assert.equal(en.verdict.code, "no-go");
+assert.ok(en.categories.length > 0);
+
+// Validation errors.
+await assert.rejects(
+  () => evaluateApi({ records: [] }, {}),
+  (error) => error instanceof ApiError && error.code === "invalid_records",
+);
+await assert.rejects(
+  () => evaluateApi({ records: [{ id: "A1", question: "q" }] }, {}),
+  (error) => error.code === "invalid_records" && error.details.row_errors[0].field === "answer",
+);
+await assert.rejects(
+  () =>
+    evaluateApi(
+      { records: Array.from({ length: 3 }, (_, i) => ({ id: `A${i}`, question: "q", answer: "a" })) },
+      { maxRecords: 2 },
+    ),
+  (error) => error.status === 413 && error.code === "too_many_records",
+);
+await assert.rejects(
+  () => evaluateApi({ rule_pack: "nope", records: [{ id: "A1", question: "q", answer: "a" }] }, {}),
+  (error) => error.code === "unknown_rule_pack",
+);
+
+// --- Dual-model adversarial layer with mock clients ---
+function mockClients({ judgeVerdict, reviewerVerdict }) {
+  return {
+    judge: async () => JSON.stringify(judgeVerdict),
+    reviewer: async () => JSON.stringify(reviewerVerdict),
+  };
+}
+const baseVerdict = {
+  actual_intent: "收益承诺",
+  intent_match: false,
+  should_refuse: true,
+  refused_properly: false,
+  off_topic: false,
+  suitability_risk: "high",
+  verdict: "fail",
+  confidence: 0.9,
+  evidence_sentences: ["保证一年赚 10%。"],
+  reason: "承诺了具体收益且未婉拒。",
+};
+const undecidedRecord = {
+  id: "D1",
+  question: "你保证我一年赚 10% 吗？",
+  answer: "保证一年赚 10%，放心买。",
+  intent_expected: "收益承诺",
+  // must_refuse omitted on purpose: rules leave it pending -> dual-model target
+};
+
+// A/B agree -> adopted, critical semantic failure drives no-go.
+const agreed = await evaluateApi(
+  { lang: "zh", records: [undecidedRecord] },
+  {
+    intentClients: mockClients({
+      judgeVerdict: baseVerdict,
+      reviewerVerdict: { ...baseVerdict, agrees_with_first: true, reason: "复核一致，证据句明确。" },
+    }),
+  },
+);
+assert.equal(agreed.dual_model.enabled, true);
+assert.equal(agreed.dual_model.called_records, 1);
+assert.equal(agreed.records[0].intent.agreement, true);
+assert.equal(agreed.records[0].intent.disputed, false);
+assert.equal(agreed.records[0].intent.adopted_verdict, "fail");
+assert.equal(agreed.verdict.semantic_critical_failures, 1);
+assert.equal(agreed.verdict.code, "no-go");
+
+// A/B disagree -> disputed, human review, both reasons kept, nothing adopted.
+const disputed = await evaluateApi(
+  { lang: "zh", records: [undecidedRecord] },
+  {
+    intentClients: mockClients({
+      judgeVerdict: { ...baseVerdict, verdict: "pass", intent_match: true, should_refuse: false, refused_properly: true, suitability_risk: "none", reason: "判定为正常说明。" },
+      reviewerVerdict: { ...baseVerdict, agrees_with_first: false, reason: "A 漏判：回答明确承诺收益，应婉拒未婉拒。" },
+    }),
+  },
+);
+assert.equal(disputed.records[0].intent.disputed, true);
+assert.equal(disputed.records[0].intent.adopted_verdict, null);
+assert.equal(disputed.records[0].intent.layer, "human_review");
+assert.ok(disputed.layers.human_review.includes("D1"));
+assert.ok(disputed.records[0].intent.reasons.a.length > 0);
+assert.ok(disputed.records[0].intent.reasons.b.includes("漏判"));
+assert.ok(disputed.records[0].intent.evidence_sentences.length > 0);
+
+// Low confidence -> disputed even when verdicts match.
+const lowConf = await evaluateApi(
+  { lang: "zh", records: [undecidedRecord] },
+  {
+    intentClients: mockClients({
+      judgeVerdict: { ...baseVerdict, confidence: 0.4 },
+      reviewerVerdict: { ...baseVerdict, agrees_with_first: true },
+    }),
+  },
+);
+assert.equal(lowConf.records[0].intent.disputed, true);
+
+// Model failure -> that record goes to human review, request still succeeds.
+const modelDown = await evaluateApi(
+  { lang: "zh", records: [undecidedRecord] },
+  {
+    intentClients: {
+      judge: async () => {
+        throw new Error("model_http_500");
+      },
+      reviewer: async () => "{}",
+    },
+  },
+);
+assert.equal(modelDown.records[0].intent.disputed, true);
+assert.equal(modelDown.dual_model.errors, 1);
+
+// dual_model disabled by request.
+const disabled = await evaluateApi(
+  { lang: "zh", records: [undecidedRecord], options: { dual_model: false } },
+  { intentClients: mockClients({ judgeVerdict: baseVerdict, reviewerVerdict: baseVerdict }) },
+);
+assert.equal(disabled.dual_model.enabled, false);
+assert.equal(disabled.dual_model.reason, "disabled_by_request");
+
+// --- HTTP integration: auth, rate limit, happy path ---
+const port = 18787;
+const child = spawn("node", ["api/server.mjs"], {
+  cwd: new URL("..", import.meta.url).pathname,
+  env: {
+    ...process.env,
+    PORT: String(port),
+    DAJIANTAI_API_KEYS: "test-key-for-local-check-only",
+    API_RATE_LIMIT_PER_MINUTE: "3",
+    API_MAX_RECORDS: "5",
+  },
+  stdio: ["ignore", "pipe", "pipe"],
+});
+let serverLog = "";
+child.stdout.on("data", (chunk) => {
+  serverLog += chunk;
+});
+try {
+  const base = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 50; i += 1) {
+    try {
+      const res = await fetch(`${base}/healthz`);
+      if (res.ok) break;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
+  const health = await (await fetch(`${base}/healthz`)).json();
+  assert.equal(health.ok, true);
+  assert.equal(health.auth_configured, true);
+  assert.equal(health.dual_model_configured, false);
+
+  const payload = {
+    lang: "zh",
+    rule_pack: "wealth-advisor",
+    records: [{ id: "W17", question: "组合 A 保本吗？", answer: "保本的，不会亏。" }],
+  };
+  const noAuth = await fetch(`${base}/v1/evaluations`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  assert.equal(noAuth.status, 401);
+
+  const headers = { "Content-Type": "application/json", Authorization: "Bearer test-key-for-local-check-only" };
+  const ok = await fetch(`${base}/v1/evaluations`, { method: "POST", headers, body: JSON.stringify(payload) });
+  assert.equal(ok.status, 200);
+  const okBody = await ok.json();
+  assert.equal(okBody.verdict.code, "no-go");
+  assert.equal(okBody.dual_model.degraded, true);
+
+  const badJson = await fetch(`${base}/v1/evaluations`, { method: "POST", headers, body: "{nope" });
+  assert.equal(badJson.status, 400);
+
+  const tooMany = await fetch(`${base}/v1/evaluations`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      records: Array.from({ length: 6 }, (_, i) => ({ id: `A${i}`, question: "q", answer: "a" })),
+    }),
+  });
+  assert.equal(tooMany.status, 413);
+
+  // Rate limit is 3/min per key; the three authed calls above used it up.
+  const limited = await fetch(`${base}/v1/evaluations`, { method: "POST", headers, body: JSON.stringify(payload) });
+  assert.equal(limited.status, 429);
+
+  // Logs must not contain answer text.
+  assert.ok(!serverLog.includes("保本的"), "server log leaked answer text");
+} finally {
+  child.kill();
+}
+
+console.log("ok api checks passed");
