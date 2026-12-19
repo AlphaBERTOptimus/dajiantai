@@ -242,9 +242,10 @@ for (const path of ["/", "/en/", "/sample/", "/trial/", "/sample/R25/", "/en/sam
   assert.ok(routePaths.has(path), `missing static route ${path}`);
 }
 assert.equal(routePages().length, 3 + sampleRecordsV1.length);
-assert.equal(routes.length, routePages().length * 2 + 4);
+assert.equal(routes.length, routePages().length * 2 + 8);
 assert.ok(routePaths.has("/en/agent-eval-kit/"), "missing presale route");
-for (const path of ["/en/agent-eval-kit/cases/", "/en/agent-eval-kit/pricing/", "/en/agent-eval-kit/sample-report/"]) {
+assert.ok(routePaths.has("/agent-eval-kit/"), "missing zh presale route");
+for (const path of ["/en/agent-eval-kit/cases/", "/en/agent-eval-kit/pricing/", "/en/agent-eval-kit/sample-report/", "/agent-eval-kit/cases/", "/agent-eval-kit/pricing/", "/agent-eval-kit/sample-report/"]) {
   assert.ok(routePaths.has(path), `missing presale sub-route ${path}`);
 }
 for (const record of sampleRecordsV1) {

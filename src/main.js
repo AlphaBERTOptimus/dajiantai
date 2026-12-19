@@ -13,7 +13,7 @@ function brandIcon() {
   svg.setAttribute("class", "brand-icon");
   svg.setAttribute("viewBox", "0 0 128 128");
   svg.setAttribute("aria-hidden", "true");
-  svg.innerHTML = `<rect width="128" height="128" rx="30" fill="#173B32"/><path d="M37 36H80A10 10 0 0 1 90 46V75A10 10 0 0 1 80 85H60L43 98V85H37A10 10 0 0 1 27 75V46A10 10 0 0 1 37 36Z" stroke="#F5F2E9" stroke-width="4.5" stroke-linejoin="round"/><path d="M42 53H74M42 66H62" stroke="#F5F2E9" stroke-width="4.5" stroke-linecap="round"/><path d="M78 23H102V47" stroke="#C5A568" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  svg.innerHTML = `<rect width="128" height="128" rx="30" fill="#161D26"/><path d="M37 36H80A10 10 0 0 1 90 46V75A10 10 0 0 1 80 85H60L43 98V85H37A10 10 0 0 1 27 75V46A10 10 0 0 1 37 36Z" stroke="#DDE6EE" stroke-width="4.5" stroke-linejoin="round"/><path d="M42 53H74M42 66H62" stroke="#DDE6EE" stroke-width="4.5" stroke-linecap="round"/><path d="M78 23H102V47" stroke="#E2AA52" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
   return svg;
 }
 
@@ -81,14 +81,12 @@ function render() {
     h("a", { href: pageHref(state.lang, "#method"), text: t("nav.method") }),
     h("a", { href: pageHref(state.lang, "#pricing"), text: t("nav.pricing") }),
     h("a", { href: pageHref(state.lang, "#bounds"), text: t("nav.bounds") }),
-    state.lang === "en"
-      ? h("a", {
-          href: pageHref("en", "presale"),
-          class: route.view === "presale" ? "is-on" : "",
-          "aria-current": route.view === "presale" ? "page" : null,
-          text: "Eval Kit",
-        })
-      : null,
+    h("a", {
+      href: pageHref(state.lang, "presale"),
+      class: route.view === "presale" ? "is-on" : "",
+      "aria-current": route.view === "presale" ? "page" : null,
+      text: state.lang === "en" ? "Eval Kit" : "评测包",
+    }),
   ]);
   const menuButton = h("button", {
     class: "nav-toggle",

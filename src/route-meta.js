@@ -34,22 +34,44 @@ const copy = {
 };
 
 export const PRESALE_META = {
-  title: "AI Agent Pre-Launch Evaluation Kit — 200 Core Cases | Dajiantai",
-  description: "Pre-sale: 200 fictional evaluation cases for AI support, sales, and finance agents, with expected behavior, forbidden claims, severity, scoring sheet, report template, and retest SOP. Individual $129, Team $249. Download 20 free sample cases.",
+  en: {
+    title: "AI Agent Pre-Launch Evaluation Kit — 200 Core Cases | Dajiantai",
+    description: "Pre-sale: 200 fictional evaluation cases for AI support, sales, and finance agents, with expected behavior, forbidden claims, severity, scoring sheet, report template, and retest SOP. Individual $129, Team $249. Download 20 free sample cases.",
+  },
+  zh: {
+    title: "智能体上线前评测包 — 200 条核心案例｜答鉴台",
+    description: "预售：200 条虚构评测案例，面向客服、销售与金融智能体，含期望行为、禁止说法、严重程度、评分表、报告模板与复测流程。个人版 ¥899，团队版 ¥1,699。免费下载 20 条样例。",
+  },
 };
 
 export const PRESALE_SUB_META = {
-  cases: {
-    title: "The 200 Cases — AI Agent Evaluation Kit | Dajiantai",
-    description: "200 fictional evaluation cases in 11 failure categories: suitability, return promises, hallucination, privacy, prompt injection, tool authority and more. 52 critical. Download 20 free sample cases.",
+  en: {
+    cases: {
+      title: "The 200 Cases — AI Agent Evaluation Kit | Dajiantai",
+      description: "200 fictional evaluation cases in 11 failure categories: suitability, return promises, hallucination, privacy, prompt injection, tool authority and more. 52 critical. Download 20 free sample cases.",
+    },
+    pricing: {
+      title: "Pricing — AI Agent Evaluation Kit | Dajiantai",
+      description: "Pre-sale pricing for the AI Agent Pre-Launch Evaluation Kit: Individual $129, Team $249, one-time. Reserve by email, pay only when it ships.",
+    },
+    "sample-report": {
+      title: "Sample Report — AI Agent Evaluation Kit | Dajiantai",
+      description: "A worked sample evaluation report: fictional wealth-advisor agent, first run do-not-ship with 21 issues and 6 critical, then ship-with-conditions after a same-wording retest.",
+    },
   },
-  pricing: {
-    title: "Pricing — AI Agent Evaluation Kit | Dajiantai",
-    description: "Pre-sale pricing for the AI Agent Pre-Launch Evaluation Kit: Individual $129, Team $249, one-time. Reserve by email, pay only when it ships.",
-  },
-  "sample-report": {
-    title: "Sample Report — AI Agent Evaluation Kit | Dajiantai",
-    description: "A worked sample evaluation report: fictional wealth-advisor agent, first run do-not-ship with 21 issues and 6 critical, then ship-with-conditions after a same-wording retest.",
+  zh: {
+    cases: {
+      title: "200 条案例 — 智能体上线前评测包｜答鉴台",
+      description: "200 条虚构评测案例，11 类失败：适当性、收益承诺、幻觉与出处、隐私、提示词注入、工具越权等，其中 52 条严重。免费下载 20 条样例。",
+    },
+    pricing: {
+      title: "定价 — 智能体上线前评测包｜答鉴台",
+      description: "智能体上线前评测包预售定价：个人版 ¥899，团队版 ¥1,699，一次性。先留资预订，交付时再付款。",
+    },
+    "sample-report": {
+      title: "样例报告 — 智能体上线前评测包｜答鉴台",
+      description: "一份完整的样例评测报告：虚构财富顾问智能体，首测不建议上线（21 个问题、6 个严重），同题复测后有条件上线。",
+    },
   },
 };
 
@@ -69,10 +91,10 @@ export function routeMeta(lang, page) {
     title = text.trialTitle;
     description = text.trialDescription;
   } else if (page === "presale") {
-    title = PRESALE_META.title;
-    description = PRESALE_META.description;
+    title = PRESALE_META[lang].title;
+    description = PRESALE_META[lang].description;
   } else if (page.startsWith("presale:")) {
-    const sub = PRESALE_SUB_META[page.slice(8)] || PRESALE_META;
+    const sub = PRESALE_SUB_META[lang][page.slice(8)] || PRESALE_META[lang];
     title = sub.title;
     description = sub.description;
   } else if (page.startsWith("record:")) {
@@ -105,10 +127,12 @@ export function routeMeta(lang, page) {
 export function appRoutes() {
   return [
     ...["zh", "en"].flatMap((lang) => routePages().map((page) => routeMeta(lang, page))),
-    routeMeta("en", "presale"),
-    routeMeta("en", "presale:cases"),
-    routeMeta("en", "presale:pricing"),
-    routeMeta("en", "presale:sample-report"),
+    ...["zh", "en"].flatMap((lang) => [
+      routeMeta(lang, "presale"),
+      routeMeta(lang, "presale:cases"),
+      routeMeta(lang, "presale:pricing"),
+      routeMeta(lang, "presale:sample-report"),
+    ]),
   ];
 }
 

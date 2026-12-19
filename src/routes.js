@@ -3,8 +3,8 @@ export function pageHref(lang, page) {
   if (page === "home") return lang === "en" ? "/en/" : "/";
   if (page === "sample") return `${prefix}/sample/`;
   if (page === "trial") return `${prefix}/trial/`;
-  if (page === "presale") return "/en/agent-eval-kit/";
-  if (page.startsWith("presale:")) return `/en/agent-eval-kit/${page.slice(8)}/`;
+  if (page === "presale") return `${prefix}/agent-eval-kit/`;
+  if (page.startsWith("presale:")) return `${prefix}/agent-eval-kit/${page.slice(8)}/`;
   if (page.startsWith("record:")) return `${prefix}/sample/${encodeURIComponent(page.slice(7))}/`;
   if (page.startsWith("#")) return `${prefix}/${page}`;
   return `${prefix}${page.startsWith("/") ? page : `/${page}`}`;
@@ -34,10 +34,10 @@ export function parseRoute(pathname = "/", hash = "") {
     return { lang, view: "sample", focus };
   }
   if (path === "/trial") return { lang, view: "trial", focus: "" };
-  if (path === "/agent-eval-kit") return { lang: "en", view: "presale", focus: "overview" };
+  if (path === "/agent-eval-kit") return { lang, view: "presale", focus: "overview" };
   if (path.startsWith("/agent-eval-kit/")) {
     const sub = path.slice("/agent-eval-kit/".length);
-    if (["cases", "pricing", "sample-report"].includes(sub)) return { lang: "en", view: "presale", focus: sub };
+    if (["cases", "pricing", "sample-report"].includes(sub)) return { lang, view: "presale", focus: sub };
   }
   return { lang, view: "home", focus: "" };
 }
