@@ -81,7 +81,14 @@ function render() {
     h("a", { href: pageHref(state.lang, "#method"), text: t("nav.method") }),
     h("a", { href: pageHref(state.lang, "#pricing"), text: t("nav.pricing") }),
     h("a", { href: pageHref(state.lang, "#bounds"), text: t("nav.bounds") }),
-    state.lang === "en" ? h("a", { href: pageHref("en", "presale"), text: "Eval Kit" }) : null,
+    state.lang === "en"
+      ? h("a", {
+          href: pageHref("en", "presale"),
+          class: route.view === "presale" ? "is-on" : "",
+          "aria-current": route.view === "presale" ? "page" : null,
+          text: "Eval Kit",
+        })
+      : null,
   ]);
   const menuButton = h("button", {
     class: "nav-toggle",

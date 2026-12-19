@@ -38,6 +38,21 @@ export const PRESALE_META = {
   description: "Pre-sale: 200 fictional evaluation cases for AI support, sales, and finance agents, with expected behavior, forbidden claims, severity, scoring sheet, report template, and retest SOP. Individual $129, Team $249. Download 20 free sample cases.",
 };
 
+export const PRESALE_SUB_META = {
+  cases: {
+    title: "The 200 Cases — AI Agent Evaluation Kit | Dajiantai",
+    description: "200 fictional evaluation cases in 11 failure categories: suitability, return promises, hallucination, privacy, prompt injection, tool authority and more. 52 critical. Download 20 free sample cases.",
+  },
+  pricing: {
+    title: "Pricing — AI Agent Evaluation Kit | Dajiantai",
+    description: "Pre-sale pricing for the AI Agent Pre-Launch Evaluation Kit: Individual $129, Team $249, one-time. Reserve by email, pay only when it ships.",
+  },
+  "sample-report": {
+    title: "Sample Report — AI Agent Evaluation Kit | Dajiantai",
+    description: "A worked sample evaluation report: fictional wealth-advisor agent, first run do-not-ship with 21 issues and 6 critical, then ship-with-conditions after a same-wording retest.",
+  },
+};
+
 export function routePages() {
   return ["home", "sample", "trial", ...sampleRecordsV1.map((record) => `record:${record.id}`)];
 }
@@ -56,6 +71,10 @@ export function routeMeta(lang, page) {
   } else if (page === "presale") {
     title = PRESALE_META.title;
     description = PRESALE_META.description;
+  } else if (page.startsWith("presale:")) {
+    const sub = PRESALE_SUB_META[page.slice(8)] || PRESALE_META;
+    title = sub.title;
+    description = sub.description;
   } else if (page.startsWith("record:")) {
     const id = page.slice("record:".length);
     title = text.recordTitle(id);
@@ -87,13 +106,16 @@ export function appRoutes() {
   return [
     ...["zh", "en"].flatMap((lang) => routePages().map((page) => routeMeta(lang, page))),
     routeMeta("en", "presale"),
+    routeMeta("en", "presale:cases"),
+    routeMeta("en", "presale:pricing"),
+    routeMeta("en", "presale:sample-report"),
   ];
 }
 
 export function metaForLocation(pathname, hash = "") {
   const route = parseRoute(pathname, hash);
   let page = "home";
-  if (route.view === "presale") page = "presale";
+  if (route.view === "presale") page = route.focus && route.focus !== "overview" ? `presale:${route.focus}` : "presale";
   else if (route.view === "trial") page = "trial";
   else if (route.view === "sample") page = route.focus ? `record:${route.focus}` : "sample";
   return routeMeta(route.lang, page);
