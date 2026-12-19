@@ -2,6 +2,7 @@ import { BRAND } from "./brand.js";
 import { runSamplePair } from "./products/qa-eval/run.js";
 import { translate } from "./products/qa-eval/present.js";
 import { renderHome } from "./pages/home.js";
+import { renderPresale } from "./pages/presale.js";
 import { renderWorkspace } from "./pages/workspace.js";
 import { metaForLocation } from "./route-meta.js";
 import { pageHref, parseRoute, switchLangPath } from "./routes.js";
@@ -80,6 +81,7 @@ function render() {
     h("a", { href: pageHref(state.lang, "#method"), text: t("nav.method") }),
     h("a", { href: pageHref(state.lang, "#pricing"), text: t("nav.pricing") }),
     h("a", { href: pageHref(state.lang, "#bounds"), text: t("nav.bounds") }),
+    state.lang === "en" ? h("a", { href: pageHref("en", "presale"), text: "Eval Kit" }) : null,
   ]);
   const menuButton = h("button", {
     class: "nav-toggle",
@@ -155,7 +157,8 @@ function render() {
   const ctx = { lang: state.lang, sample: sampleByLang[state.lang], trial: state.trial, focus: route.focus, board: state.board };
   if (!state.board) state.board = { filter: "issues", openGroups: new Set(), openRecord: "", retest: new Set(), lastFocus: "" };
   ctx.board = state.board;
-  if (route.view === "home") renderHome(main, ctx);
+  if (route.view === "presale") renderPresale(main, ctx);
+  else if (route.view === "home") renderHome(main, ctx);
   else renderWorkspace(main, ctx, route.view);
 
   if (route.view === "home") {
