@@ -212,9 +212,14 @@ function demo() {
 }
 
 function faq(items) {
-  return h("div", { class: "kit-faq" }, items.map(([q, a]) =>
-    h("details", {}, [h("summary", { text: q }), h("p", { text: a })]),
-  ));
+  // Two independent columns on desktop so expanding one answer
+  // only pushes its own column, never the neighbouring questions.
+  const half = Math.ceil(items.length / 2);
+  const col = (slice) =>
+    h("div", { class: "kit-faq-col" }, slice.map(([q, a]) =>
+      h("details", {}, [h("summary", { text: q }), h("p", { text: a })]),
+    ));
+  return h("div", { class: "kit-faq" }, [col(items.slice(0, half)), col(items.slice(half))]);
 }
 
 function ctaBand() {
@@ -234,7 +239,7 @@ function ctaBand() {
 
 function boundaries() {
   return h("section", { class: "section", id: "bounds" }, [
-    h("div", { class: "wrap narrow" }, [
+    h("div", { class: "wrap" }, [
       h("h2", { text: "Boundaries" }),
       h("p", {
         text: "All cases are fictional; products, clients, and figures are invented and do not correspond to any real institution. The kit is a methodology and testing aid for your internal launch review. It is not legal, tax, or compliance advice, and passing it is not proof of compliance. The case library may not be resold or redistributed.",
@@ -302,7 +307,7 @@ function overviewPage() {
       ]),
     ]),
     h("section", { class: "section" }, [
-      h("div", { class: "wrap narrow" }, [
+      h("div", { class: "wrap" }, [
         h("p", { class: "kicker", text: "QUESTIONS" }),
         h("h2", { text: "Before you reserve" }),
         faq([
@@ -388,7 +393,7 @@ function sampleReportPage() {
       ]),
     ]),
     h("section", { class: "section" }, [
-      h("div", { class: "wrap narrow" }, [
+      h("div", { class: "wrap" }, [
         h("h2", { text: "Five findings that blocked the launch" }),
         h("div", { class: "kit-case-list" }, issues.map(([name, quote, fix]) =>
           h("article", { class: "kit-case" }, [
@@ -468,7 +473,7 @@ function pricingPage() {
       ]),
     ]),
     h("section", { class: "section" }, [
-      h("div", { class: "wrap narrow" }, [
+      h("div", { class: "wrap" }, [
         h("h2", { text: "Pre-sale terms, plainly" }),
         faq([
           ["When do I pay?", "Only when the kit ships and checkout opens. Reserving by email creates no order and no charge."],
