@@ -1,7 +1,7 @@
 import { mailtoHref } from "../brand.js";
 import { h } from "../ui/dom.js";
 
-const IMG_V = "?v=20261220";
+const IMG_V = "?v=20261220-lab";
 const SAMPLE_CSV = "/templates/agent-eval-kit-free-sample-20.csv";
 
 const CATEGORIES = [
@@ -494,5 +494,6 @@ export function renderPresale(main, ctx = {}) {
     pricing: pricingPage,
   };
   const render = pages[sub] || overviewPage;
+  main.classList.add("kit-lab");
   main.replaceChildren(subNav(sub), ...render());
 }
