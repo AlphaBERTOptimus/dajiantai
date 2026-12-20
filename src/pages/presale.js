@@ -77,7 +77,7 @@ export const COPY = {
       ],
     },
     cta: { title: "Start with the 20 free cases.", body: "Run them against your agent today — support, sales, and finance mixed. If they find nothing, you do not need the other 280.", download: "Download 20 free cases (CSV)", pricing: "See pricing" },
-    bounds: { title: "Boundaries", body: "All cases are fictional; products, clients, and figures are invented and do not correspond to any real institution. The kit is a methodology and testing aid for your internal launch review. It is not legal, tax, or compliance advice, and passing it is not proof of compliance. The case library may not be resold or redistributed." },
+    bounds: { title: "Boundaries", body: "All cases are fictional; the kit is for internal launch review, passing it is not proof of compliance, and the case library may not be resold or redistributed." },
     photos: {
       team: ["Two Asian colleagues smiling at the camera in a modern office, holding a laptop and folder", "Photo: Mikhail Nilov / Pexels"],
       desk: ["An Asian professional in glasses smiling at the camera at her office desk with a laptop", "Photo: kaboompics / Pexels"],
@@ -248,7 +248,7 @@ export const COPY = {
       ],
     },
     cta: { title: "先拿免费的 20 条测一测。", body: "今天就对着你的智能体跑一遍——客服、销售、金融三场景混合。如果一条问题都测不出来，剩下 280 条你也不需要。", download: "下载免费 20 条（表格）", pricing: "看定价" },
-    bounds: { title: "边界", body: "全部案例均为虚构，产品、客户和数字都是编的，不对应任何真实机构。本包是给内部上线评审用的方法与测试工具，不构成法律、税务或合规意见，测过也不等于合规。案例库不得转售或再分发。" },
+    bounds: { title: "边界", body: "全部案例均为虚构，本包供内部上线评审参考，测过不等于合规，案例库不得转售或再分发。" },
     photos: {
       team: ["两位亚洲职场同事在现代办公室里抱着笔记本电脑和文件夹对镜头微笑", "照片：Mikhail Nilov / Pexels"],
       desk: ["戴眼镜的亚洲职场女性在办公桌前对镜头微笑，桌上有笔记本电脑", "照片：kaboompics / Pexels"],

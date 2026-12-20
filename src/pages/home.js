@@ -197,17 +197,6 @@ export function renderHome(main, ctx) {
         ]),
       ]),
     ]),
-    h("section", { class: "section", id: "bounds" }, [
-      h("div", { class: "wrap" }, [
-        h("p", { class: "kicker", text: "06" }),
-        h("h2", { text: t("bounds.title") }),
-        h(
-          "ul",
-          { class: "bound-list" },
-          [t("bounds.1"), t("bounds.2"), t("bounds.3"), t("bounds.4")].map((item) => h("li", { text: item })),
-        ),
-      ]),
-    ]),
   );
   main.dataset.view = "home";
   main.dataset.ready = "1";

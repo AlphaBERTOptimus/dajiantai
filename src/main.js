@@ -88,7 +88,6 @@ function render() {
     navLink("trial", t("nav.trial")),
     h("a", { href: pageHref(state.lang, "#method"), text: t("nav.method") }),
     h("a", { href: pageHref(state.lang, "#pricing"), text: t("nav.pricing") }),
-    h("a", { href: pageHref(state.lang, "#bounds"), text: t("nav.bounds") }),
     h("a", {
       href: pageHref(state.lang, "presale"),
       class: route.view === "presale" ? "is-on" : "",
@@ -151,7 +150,7 @@ function render() {
   const main = h("main", { id: "main" });
   const footer = h("footer", { class: "site-footer" }, [
     h("div", { class: "wrap footer-grid" }, [
-      h("div", {}, [h("p", { class: "founder-name", text: BRAND.name[state.lang] }), h("p", { text: t("footer.legal") })]),
+      h("div", {}, [h("p", { class: "founder-name", text: BRAND.name[state.lang] }), h("p", { text: t("footer.bounds") }), h("p", { text: t("footer.legal") })]),
       h("div", {}, [
         h("p", { text: t("footer.privacy") }),
         h("p", {}, [

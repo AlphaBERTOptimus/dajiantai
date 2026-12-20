@@ -318,7 +318,13 @@ assert.equal(zh["cat.hallucinated_fact"], "和资料对不上");
 assert.equal(zh["cat.wrong_intent"], "答非所问");
 assert.equal(zh["checks.2.t"], "该婉拒的有没有婉拒");
 assert.equal(zh["checks.3.t"], "该说的说了吗，不该说的说了吗");
-assert.ok(zh["bounds.4"].includes("不推介具体保险或理财产品"));
+assert.equal(zh["footer.bounds"], "评测报告供上线决策参考，不替代法定安全评估与算法备案。");
+assert.equal(tw["footer.bounds"], "評測報告供上線決策參考，不替代法定安全評估與算法備案。");
+assert.ok(en["footer.bounds"].includes("do not replace statutory security assessments or algorithm filing"));
+for (const dict of [zh, en, tw]) {
+  assert.equal("nav.bounds" in dict, false);
+  assert.ok(!Object.keys(dict).some((key) => key.startsWith("bounds.")), "homepage bounds section copy must stay retired");
+}
 assert.equal("founder.bio" in zh, false);
 assert.equal("founder.bio" in en, false);
 assert.equal(parseRules("pass_score: 70").passScore, 70);
