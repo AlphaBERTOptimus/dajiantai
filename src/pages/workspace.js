@@ -7,6 +7,7 @@ import { boardToCsv, boardToMarkdown, buildBoard, focusTarget } from "../product
 import { translate } from "../products/qa-eval/present.js";
 import { BRAND, mailtoHref } from "../brand.js";
 import { pageHref } from "../routes.js";
+import { renderDemoVideo } from "../ui/demo-video.js";
 import { downloadText, h } from "../ui/dom.js";
 import { renderBoard } from "../ui/kit.js";
 import { renderReviewPanel } from "./review-panel.js";
@@ -673,6 +674,7 @@ export function renderWorkspace(main, ctx, view) {
     h("div", { class: "wrap work" }, [
       h("h1", { class: "work-title", text: view === "trial" ? t("nav.trial") : t("nav.sample") }),
       tabs,
+      view === "trial" ? renderDemoVideo(t, ctx.lang) : null,
       view === "trial" ? modeTabs : null,
       view === "trial" ? connectForm : samplePanel,
       view === "trial" ? connectResult : null,

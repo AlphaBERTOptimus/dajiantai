@@ -892,3 +892,11 @@ body:has(main.kit-lab) .header-inner { min-height: 60px; }
 .connect-next { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(22, 29, 38, 0.14); }
 .connect-next h3 { margin: 0 0 8px; }
 .connect-next-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+
+/* Demo video: full column width, 16:9, no side whitespace */
+.demo-video { margin: 20px 0 28px; }
+.demo-video-el {
+  display: block; width: 100%; height: auto; aspect-ratio: 16 / 9;
+  background: #161d26; border: 1px solid var(--line); border-radius: 14px;
+}
+.demo-video-cap { margin-top: 10px; font-size: 0.92rem; color: var(--muted, #5b6b7a); }

@@ -8,6 +8,7 @@ import { recordsToCsv } from "../engine/parse.js";
 import { wealthPackRecords, wealthPackSummary } from "../products/qa-eval/wealth-pack.js";
 import { BRAND } from "../brand.js";
 import { downloadText } from "../ui/dom.js";
+import { renderDemoVideo } from "../ui/demo-video.js";
 
 function pilotSection(t) {
   if (!CONTACT.email && !CONTACT.wechatQr) return null;
@@ -88,6 +89,14 @@ export function renderHome(main, ctx) {
               },
             )
           : null,
+      ]),
+    ]),
+    h("section", { class: "section", id: "demo" }, [
+      h("div", { class: "wrap" }, [
+        h("p", { class: "kicker", text: "// DEMO" }),
+        h("h2", { text: t("demo.title") }),
+        h("p", { class: "lede", text: t("demo.lede") }),
+        renderDemoVideo(t, ctx.lang),
       ]),
     ]),
     h("section", { class: "section", id: "walk" }, [
