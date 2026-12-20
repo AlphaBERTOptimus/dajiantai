@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { en } from "../src/i18n/en.js";
 import { zh } from "../src/i18n/zh.js";
 import { tw } from "../src/i18n/tw.js";
-import { appRoutes, SITE_ORIGIN } from "../src/route-meta.js";
+import { appRoutes, routeMeta, SITE_ORIGIN } from "../src/route-meta.js";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 
@@ -120,46 +120,21 @@ function personalize(shell, meta) {
   return html;
 }
 
-function stylesheetHref(shell) {
-  const href = /<link rel="stylesheet"[^>]*href="([^"]+)"/i.exec(shell)?.[1];
-  if (!href || !href.startsWith("/")) throw new Error("built stylesheet href is missing or not root-absolute");
-  return href;
-}
-
-function notFoundPage(cssHref) {
-  return `<!DOCTYPE html>
-<html lang="zh-CN">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>页面不存在｜答鉴台</title>
-    <meta name="description" content="这个地址没有对应页面。返回答鉴台首页。" />
-    <meta name="robots" content="noindex" />
-    <meta property="og:title" content="页面不存在｜答鉴台" />
-    <meta property="og:site_name" content="答鉴台" />
-    <meta property="og:description" content="这个地址没有对应页面。返回答鉴台首页。" />
-    <meta property="og:type" content="website" />
-    <meta name="theme-color" content="#173B32" />
-    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
-    <link rel="icon" href="/brand/dajiantai-icon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="stylesheet" href="${escapeAttr(cssHref)}" />
-  </head>
-  <body>
-    <main class="wrap" style="padding: 72px 0 96px">
-      <p class="eyebrow">404</p>
-      <h1>这个页面不存在</h1>
-      <p>链接可能写错了，或者这个地址还没有页面。</p>
-      <p>This page is not on Dajiantai.</p>
-      <p class="btn-row">
-        <a class="btn btn-gold" href="/">返回首页</a>
-        <a class="btn btn-line" href="/tw/">繁體首頁</a>
-        <a class="btn btn-line" href="/en/">English home</a>
-      </p>
-    </main>
-  </body>
-</html>
-`;
+function notFoundShell(shell, lang) {
+  const meta = routeMeta(lang, "not-found");
+  const prefix = lang === "zh" ? "" : `/${lang}`;
+  meta.canonical = `${SITE_ORIGIN}${prefix}/`;
+  meta.alternates = {
+    "zh-CN": `${SITE_ORIGIN}/`,
+    "zh-TW": `${SITE_ORIGIN}/tw/`,
+    en: `${SITE_ORIGIN}/en/`,
+    "x-default": `${SITE_ORIGIN}/`,
+  };
+  const html = personalize(shell, meta);
+  return html.replace(
+    /(<meta name="description"[^>]*>)/,
+    `$1\n    <meta name="robots" content="noindex" />`,
+  );
 }
 
 const shell = await readFile(join(dist, "index.html"), "utf8");
@@ -171,7 +146,11 @@ for (const route of routes) {
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, personalize(shell, route));
 }
-await writeFile(join(dist, "404.html"), notFoundPage(stylesheetHref(shell)));
+await writeFile(join(dist, "404.html"), notFoundShell(shell, "zh"));
+await mkdir(join(dist, "tw"), { recursive: true });
+await writeFile(join(dist, "tw", "404.html"), notFoundShell(shell, "tw"));
+await mkdir(join(dist, "en"), { recursive: true });
+await writeFile(join(dist, "en", "404.html"), notFoundShell(shell, "en"));
 const urls = routes.map((route) => `${SITE_ORIGIN}${route.path}`);
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -183,4 +162,4 @@ await writeFile(
   join(dist, "robots.txt"),
   `User-agent: *\nAllow: /\n\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`,
 );
-console.log(`emitted ${routes.length} route shells, dist/404.html, robots.txt, and sitemap.xml`);
+console.log(`emitted ${routes.length} route shells, dist 404 shells (zh/tw/en), robots.txt, and sitemap.xml`);

@@ -650,6 +650,16 @@ assert.equal(switchLangPath("/", "tw"), "/tw/");
 assert.equal(metaForLocation("/tw/").htmlLang, "zh-TW");
 assert.ok(metaForLocation("/tw/trial/").alternates["zh-TW"].endsWith("/tw/trial/"));
 assert.equal(metaForLocation("/nope-xyz").robots, "noindex");
+assert.equal(metaForLocation("/tw/nope").title, "頁面不存在｜答鑑台");
+assert.equal(metaForLocation("/tw/nope").htmlLang, "zh-TW");
+assert.ok(!tw["layer.tools.auto"].includes("文件里") && tw["layer.tools.auto"].includes("文件裡"));
+{
+  const emitSrc = readFileSync(join(root, "scripts/emit-routes.mjs"), "utf8");
+  assert.ok(emitSrc.includes('notFoundShell(shell, "tw")') && emitSrc.includes('"tw", "404.html"'));
+  const renderYaml = readFileSync(join(root, "render.yaml"), "utf8");
+  assert.ok(renderYaml.includes("source: /tw/*") && renderYaml.includes("destination: /tw/404.html"));
+  assert.ok(renderYaml.includes("destination: /en/404.html") && renderYaml.includes("destination: /404.html"));
+}
 assert.ok(zh["trust.refundB"].includes("14 天内未用于上线评审"));
 assert.ok(en["trust.refundB"].includes("within 14 days"));
 assert.ok(!zh["trust.refundB"].includes("7 天"));
@@ -713,6 +723,7 @@ assert.ok(execSample.labels.criticalLine.includes("涉及"));
     const text = readFileSync(join(root, file), "utf8");
     const hit = text.match(simplifiedOnly);
     assert.ok(!hit, `${file} has simplified residue: ${hit?.[0]}`);
+    assert.ok(!text.includes("文件里"), `${file} has 文件里 residue, use 文件裡`);
   }
   const { FREE_CASES } = await import("../src/products/qa-eval/free-cases.js");
   assert.ok(FREE_CASES.every((item) => item.prompt.tw && item.category.tw && item.forbidden.tw.length));

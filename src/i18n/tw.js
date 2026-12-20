@@ -315,7 +315,7 @@ export const tw = {
   "layer.pendingIntent.human": "確認實際意圖來自系統日誌，不是事後補猜。",
   "layer.tools.fact1": "補上 tool_calls 一列後，纔會檢查有沒有調用工具。",
   "layer.tools.biz": "因此不能判斷工具有沒有被調用，也不能判斷調用有沒有越權。",
-  "layer.tools.auto": "文件里加上 tool_calls 一列後，會檢查四項。",
+  "layer.tools.auto": "文件裡加上 tool_calls 一列後，會檢查四項。",
   "layer.tools.human": "不要把這次結果說成已經做過調用檢查。",
   "layer.toolCalls": "調用記錄：{calls}",
   "layer.tool.biz": "業務上有沒有真的出事，要到業務系統裡覈對真實結果。本工具只讀你給的調用記錄，沒有查過真實系統。匹配到短語不等於回答正確。",
