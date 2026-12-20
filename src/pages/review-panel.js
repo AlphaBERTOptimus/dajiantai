@@ -26,8 +26,8 @@ export function renderReviewPanel(evaluation, lang) {
     const severityTags = new Set(["critical", "high", "medium", "low", "严重", "高", "中", "低"]);
     const severityLabel = (tag) =>
       lang === "en" ? tag : { critical: "严重", high: "高", medium: "中", low: "低" }[tag] || tag;
-    const tableFor = (entries, labelOf) => {
-      const head = h("tr", {}, ["tag", "total", "fail", "pass", "pending"].map((key) => h("th", { text: t(`review.${key}`) })));
+    const tableFor = (entries, labelOf, firstKey) => {
+      const head = h("tr", {}, [firstKey, "total", "fail", "pass", "pending"].map((key) => h("th", { text: t(`review.${key}`) })));
       const rows = entries.map((entry) =>
         h("tr", {}, [labelOf(entry.tag), entry.total, entry.fail, entry.pass, entry.pending].map((value) => h("td", { text: String(value) }))),
       );
@@ -39,12 +39,12 @@ export function renderReviewPanel(evaluation, lang) {
     const categories = byTag.filter((entry) => !severityTags.has(entry.tag));
     children.push(h("h4", { text: t("review.tagTitle") }), h("p", { class: "scroll-hint", text: t("review.scrollHint") }));
     if (severity.length) {
-      children.push(h("h5", { text: t("review.severityTitle") }), tableFor(severity, severityLabel));
+      children.push(h("h5", { text: t("review.severityTitle") }), tableFor(severity, severityLabel, "severityCol"));
     }
     if (categories.length) {
       children.push(
         h("h5", { text: t("review.categoryTitle") }),
-        tableFor(categories, (tag) => tag || t("review.untagged")),
+        tableFor(categories, (tag) => tag || t("review.untagged"), "categoryCol"),
       );
     }
     children.push(h("p", { class: "help", text: t("review.tagNote") }));

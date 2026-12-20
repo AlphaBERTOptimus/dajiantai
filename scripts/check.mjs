@@ -654,6 +654,16 @@ assert.ok(execSample.labels.criticalLine.includes("涉及"));
   assert.ok(workspaceSrc.includes('id: "upload-wrap", hidden: true'), "upload mode must start hidden behind its tab");
   assert.ok(workspaceSrc.includes("/v1/agent-runs"), "connect mode must call the agent-run proxy");
   assert.ok(zh["connect.tab"] && en["connect.tab"], "connect copy must exist in both languages");
+  // Raw browser errors must never reach the user; footer copy must match the
+  // connect-mode data flow; review tables name their first column properly.
+  assert.ok(workspaceSrc.includes("connect.failedNetwork") && workspaceSrc.includes("connect.failedTimeout"));
+  assert.ok(zh["connect.failedNetwork"] && en["connect.failedNetwork"] && zh["connect.failedTimeout"] && en["connect.failedTimeout"]);
+  assert.ok(!zh["footer.privacy"].includes("不离开这台浏览器") && zh["footer.privacy"].includes("服务器转发"));
+  assert.ok(!en["footer.privacy"].includes("does not leave this browser") && en["footer.privacy"].includes("through our server"));
+  assert.equal(zh["review.severityCol"], "严重程度");
+  assert.equal(zh["review.categoryCol"], "类别");
+  assert.equal(en["review.severityCol"], "Severity");
+  assert.equal(en["review.categoryCol"], "Category");
   const { FREE_CASES, freeCasesFor } = await import("../src/products/qa-eval/free-cases.js");
   assert.equal(FREE_CASES.length, 20);
   assert.equal(freeCasesFor("support").length, 6);

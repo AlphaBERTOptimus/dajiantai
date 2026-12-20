@@ -566,9 +566,12 @@ export function renderWorkspace(main, ctx, view) {
     const button = connectForm.querySelector("#connect-run");
     button.disabled = true;
     connectResult.replaceChildren(h("p", { class: "help", id: "connect-running", text: t("connect.running") }));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 150000);
     try {
       const res = await fetch(`${apiBase}/v1/agent-runs`, {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           endpoint,
@@ -585,10 +588,20 @@ export function renderWorkspace(main, ctx, view) {
       if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
       renderConnectResult(data);
     } catch (error) {
-      connectResult.replaceChildren(
-        h("p", { class: "banner", text: t("connect.failed", { msg: error.message }) }),
-      );
+      // Never surface raw browser errors (e.g. "Failed to fetch" from a
+      // network drop or a CSP block); map them to plain language instead.
+      const raw = String(error?.message || "");
+      const text =
+        error?.name === "AbortError"
+          ? t("connect.failedTimeout")
+          : error instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(raw)
+            ? t("connect.failedNetwork")
+            : raw && !/^HTTP \d+$/.test(raw)
+              ? t("connect.failed", { msg: raw })
+              : t("connect.failedUnknown");
+      connectResult.replaceChildren(h("p", { class: "banner", text }));
     } finally {
+      clearTimeout(timer);
       button.disabled = false;
     }
   });
