@@ -1,9 +1,10 @@
 import { mailtoHref } from "../brand.js";
 import { h } from "../ui/dom.js";
+import { presaleTw } from "./presale-tw.js";
 
 const IMG_V = "?v=20261220-front";
 
-const COPY = {
+export const COPY = {
   en: {
     base: "/en/agent-eval-kit",
     sampleCsv: "/templates/agent-eval-kit-free-sample-20.csv",
@@ -722,6 +723,16 @@ function pricingPage(c) {
     boundaries(c),
   ];
 }
+
+COPY.tw = {
+  ...presaleTw,
+  reserve: (tier) =>
+    mailtoHref(
+      `智能體評測包預售預訂 — ${tier}`,
+      `來源：評測包預售頁\n意向檔位：${tier}\n姓名：\n公司 / 團隊：\n手機：\n微信：\n電郵：\n（手機、微信、電郵至少留一個）\n智能體用來做什麼：\n計劃上線時間：\n`,
+    ),
+  sevLabel: () => "嚴重",
+};
 
 export function renderPresale(main, ctx = {}) {
   const c = COPY[ctx.lang] || COPY.en;

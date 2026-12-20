@@ -193,6 +193,17 @@ const ERROR_TEXT = {
     redirect_loop: "地址重定向太多",
     network: "连不上对方服务",
   },
+  tw: {
+    timeout: "等了 20 秒沒回答（超時）",
+    http_401: "對方拒絕了：密鑰不對或沒填（401）",
+    http_403: "對方拒絕了訪問（403）",
+    http_404: "地址不存在（404），檢查路徑",
+    http_429: "對方限流了（429），稍後再試",
+    empty_answer: "對方回了，但沒找到回答文字，檢查請求格式",
+    response_too_large: "對方回答太長，已截斷判定失敗",
+    redirect_loop: "地址重定向太多",
+    network: "連不上對方服務",
+  },
   en: {
     timeout: "No reply within 20 seconds (timeout)",
     http_401: "Rejected: wrong or missing key (401)",
@@ -211,7 +222,7 @@ function errorLabel(error, lang) {
   const message = String(error?.message || "");
   if (error?.name === "TimeoutError" || error?.name === "AbortError") return table.timeout;
   if (table[message]) return table[message];
-  if (/^http_\d+$/.test(message)) return lang === "en" ? `Endpoint error (${message.slice(5)})` : `对方服务报错（${message.slice(5)}）`;
+  if (/^http_\d+$/.test(message)) return lang === "en" ? `Endpoint error (${message.slice(5)})` : lang === "tw" ? `對方服務報錯（${message.slice(5)}）` : `对方服务报错（${message.slice(5)}）`;
   return table.network;
 }
 
@@ -223,7 +234,7 @@ export async function runAgentTrial(payload, deps = {}) {
   if (!payload || typeof payload !== "object") {
     throw new ApiError(400, "invalid_body", "请求体要是 JSON 对象。");
   }
-  const lang = payload.lang === "en" ? "en" : "zh";
+  const lang = payload.lang === "en" ? "en" : payload.lang === "tw" ? "tw" : "zh";
   const scenario = FREE_SCENARIOS.includes(payload.scenario) ? payload.scenario : "mixed";
   const cases = freeCasesFor(scenario).slice(0, AGENT_RUN_MAX_CASES);
   const url = await assertPublicEndpoint(payload.endpoint, deps);

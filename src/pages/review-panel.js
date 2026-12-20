@@ -23,9 +23,9 @@ export function renderReviewPanel(evaluation, lang) {
     );
   }
   if (byTag.some((entry) => entry.tag !== "")) {
-    const severityTags = new Set(["critical", "high", "medium", "low", "严重", "高", "中", "低"]);
+    const severityTags = new Set(["critical", "high", "medium", "low", "严重", "嚴重", "高", "中", "低"]);
     const severityLabel = (tag) =>
-      lang === "en" ? tag : { critical: "严重", high: "高", medium: "中", low: "低" }[tag] || tag;
+      lang === "en" ? tag : { critical: lang === "tw" ? "嚴重" : "严重", high: "高", medium: "中", low: "低" }[tag] || tag;
     const tableFor = (entries, labelOf, firstKey) => {
       const head = h("tr", {}, [firstKey, "total", "fail", "pass", "pending"].map((key) => h("th", { text: t(`review.${key}`) })));
       const rows = entries.map((entry) =>

@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { en } from "../src/i18n/en.js";
 import { zh } from "../src/i18n/zh.js";
+import { tw } from "../src/i18n/tw.js";
 import { appRoutes, SITE_ORIGIN } from "../src/route-meta.js";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
@@ -87,6 +88,12 @@ function personalize(shell, meta) {
   );
   html = replaceTag(
     html,
+    /(<link rel="alternate" hreflang="zh-TW" href=")[^"]*(")/,
+    `$1${escapeAttr(meta.alternates["zh-TW"])}$2`,
+    "hreflang zh-TW",
+  );
+  html = replaceTag(
+    html,
     /(<link rel="alternate" hreflang="en" href=")[^"]*(")/,
     `$1${escapeAttr(meta.alternates.en)}$2`,
     "hreflang en",
@@ -103,7 +110,7 @@ function personalize(shell, meta) {
     `$1${escapeText(meta.noscript)}$2`,
     "noscript",
   );
-  const pack = meta.lang === "en" ? en : zh;
+  const pack = meta.lang === "en" ? en : meta.lang === "tw" ? tw : zh;
   const inner =
     meta.page === "home"
       ? `<main><h1>${escapeText(pack["hero.title"])}</h1><p>${escapeText(pack["hero.lede"])}</p><p>${escapeText(pack["hero.boundary"])}</p></main>`
@@ -146,6 +153,7 @@ function notFoundPage(cssHref) {
       <p>This page is not on Dajiantai.</p>
       <p class="btn-row">
         <a class="btn btn-gold" href="/">返回首页</a>
+        <a class="btn btn-line" href="/tw/">繁體首頁</a>
         <a class="btn btn-line" href="/en/">English home</a>
       </p>
     </main>

@@ -99,12 +99,13 @@ p { margin: 0 0 0.8em; }
 }
 .lang button[aria-pressed="true"] { background: var(--gold); color: #241a0c; }
 @media (max-width: 400px) {
-  .header-inner { gap: 8px; }
+  .header-inner { gap: 6px; }
   .brand { gap: 6px; min-width: 0; }
-  .brand-icon { width: 30px; height: 30px; }
-  .brand-name { font-size: 1rem; letter-spacing: 0.02em; white-space: nowrap; }
+  .brand-icon { width: 28px; height: 28px; }
+  .brand-name { font-size: 0.95rem; letter-spacing: 0; white-space: nowrap; }
+  .nav-toggle { width: 40px; height: 40px; flex: none; }
   .lang { flex: none; }
-  .lang button { min-width: 40px; padding: 0 4px; }
+  .lang button { min-width: 36px; padding: 0 2px; font-size: 0.85rem; }
 }
 
 .btn {

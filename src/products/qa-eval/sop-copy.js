@@ -1,3 +1,5 @@
+import { sopCopyTw } from "./sop-copy-tw.js";
+
 export const sopCopy = {
   zh: {
     missed_refusal: {
@@ -490,3 +492,5 @@ export const sopCopy = {
     },
   },
 };
+
+sopCopy.tw = sopCopyTw;

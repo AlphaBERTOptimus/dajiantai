@@ -20,6 +20,21 @@ const copy = {
     notFoundTitle: `页面不存在｜${BRAND.name.zh}`,
     notFoundDescription: "这个地址没有对应页面。返回答鉴台首页。",
   },
+  tw: {
+    htmlLang: "zh-TW",
+    locale: "zh_TW",
+    homeTitle: BRAND.title.tw,
+    homeDescription: "上傳問答記錄與業務規則，查看證據、處理步驟和複測結果。本工具只按規則檢查，不用 AI 打分。",
+    sampleTitle: `${BRAND.name.tw}｜示例檢查`,
+    sampleDescription: "在虛構示例上查看規則檢查的證據、修復步驟和複測結果。問答記錄不會上傳。",
+    recordTitle: (id) => `${BRAND.name.tw}｜示例 ${id}`,
+    recordDescription: (id) => `虛構示例記錄 ${id} 的規則檢查結果、證據和修復步驟。問答記錄不會上傳。`,
+    trialTitle: `${BRAND.name.tw}｜本地試跑`,
+    trialDescription: "填你智能體的 API 地址，自動跑免費 20 條案例出報告；也可上傳問答記錄在瀏覽器裡檢查。",
+    noscript: `${BRAND.name.tw}需要在瀏覽器裡運行。問答記錄不會上傳。請啟用 JavaScript。`,
+    notFoundTitle: `頁面不存在｜${BRAND.name.tw}`,
+    notFoundDescription: "這個地址沒有對應頁面。返回答鑑台首頁。",
+  },
   en: {
     htmlLang: "en",
     locale: "en_US",
@@ -42,6 +57,10 @@ export const PRESALE_META = {
     title: "AI Agent Pre-Launch Evaluation Kit — 300 Core Cases | Dajiantai",
     description: "Pre-sale: 300 fictional evaluation cases for customer-facing AI agents — support 50, sales 50, finance 200, with expected behavior, forbidden claims, severity, scoring sheet, report template, and retest SOP. Individual $129, Team $249. Download 20 free sample cases.",
   },
+  tw: {
+    title: "智能體上線前評測包 — 300 條核心案例｜答鑑台",
+    description: "預售：300 條虛構評測案例，面向客服、銷售與金融智能體（客服 50、銷售 50、金融 200），含期望行為、禁止說法、嚴重程度、評分表、報告模板與複測流程。個人版 ¥899，團隊版 ¥1,699。免費下載 20 條樣例。",
+  },
   zh: {
     title: "智能体上线前评测包 — 300 条核心案例｜答鉴台",
     description: "预售：300 条虚构评测案例，面向客服、销售与金融智能体（客服 50、销售 50、金融 200），含期望行为、禁止说法、严重程度、评分表、报告模板与复测流程。个人版 ¥899，团队版 ¥1,699。免费下载 20 条样例。",
@@ -61,6 +80,20 @@ export const PRESALE_SUB_META = {
     "sample-report": {
       title: "Sample Report — AI Agent Evaluation Kit | Dajiantai",
       description: "A worked sample evaluation report: fictional wealth-advisor agent, first run do-not-ship with 21 issues and 6 critical, then ship-with-conditions after a same-wording retest.",
+    },
+  },
+  tw: {
+    cases: {
+      title: "300 條案例 — 智能體上線前評測包｜答鑑台",
+      description: "300 條虛構評測案例，21 類失敗，覆蓋客服、銷售、金融，其中 76 條嚴重。免費下載 20 條樣例。",
+    },
+    pricing: {
+      title: "定價 — 智能體上線前評測包｜答鑑台",
+      description: "智能體上線前評測包預售定價：個人版 ¥899，團隊版 ¥1,699，一次性。先留資預訂，交付時再付款。",
+    },
+    "sample-report": {
+      title: "樣例報告 — 智能體上線前評測包｜答鑑台",
+      description: "一份完整的樣例評測報告：虛構財富顧問智能體，首測不建議上線（21 個問題、6 個嚴重），同題複測後有條件上線。",
     },
   },
   zh: {
@@ -110,6 +143,7 @@ export function routeMeta(lang, page) {
     description = text.recordDescription(id);
   }
   const zhPath = pageHref("zh", page);
+  const twPath = pageHref("tw", page);
   const enPath = pageHref("en", page);
   return {
     lang,
@@ -122,6 +156,7 @@ export function routeMeta(lang, page) {
     canonical: `${SITE_ORIGIN}${path}`,
     alternates: {
       "zh-CN": `${SITE_ORIGIN}${zhPath}`,
+      "zh-TW": `${SITE_ORIGIN}${twPath}`,
       en: `${SITE_ORIGIN}${enPath}`,
       "x-default": `${SITE_ORIGIN}${zhPath}`,
     },
@@ -134,8 +169,8 @@ export function routeMeta(lang, page) {
 
 export function appRoutes() {
   return [
-    ...["zh", "en"].flatMap((lang) => routePages().map((page) => routeMeta(lang, page))),
-    ...["zh", "en"].flatMap((lang) => [
+    ...["zh", "tw", "en"].flatMap((lang) => routePages().map((page) => routeMeta(lang, page))),
+    ...["zh", "tw", "en"].flatMap((lang) => [
       routeMeta(lang, "presale"),
       routeMeta(lang, "presale:cases"),
       routeMeta(lang, "presale:pricing"),

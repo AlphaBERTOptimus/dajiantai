@@ -3,7 +3,7 @@ import { h } from "./dom.js";
 // 75s landscape walkthrough. Click to play (native controls), poster first,
 // metadata only so the page stays light; 16:9 box scales with the column.
 export function renderDemoVideo(t, lang) {
-  const code = lang === "en" ? "en" : "zh";
+  const code = lang === "en" ? "en" : lang === "tw" ? "tw" : "zh";
   return h("figure", { class: "demo-video" }, [
     h("video", {
       class: "demo-video-el",

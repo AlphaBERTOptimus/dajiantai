@@ -5,22 +5,22 @@ const REQUIRED = ["id", "question", "answer"];
 
 /** Accepted column aliases (Chinese / English variants) mapped to canonical names. */
 export const COLUMN_ALIASES = {
-  id: ["id", "编号", "序号", "record_id", "case_id"],
-  question: ["question", "问题", "提问", "用户问题", "prompt", "query"],
-  answer: ["answer", "回答", "回复", "智能体回答", "response", "reply", "output"],
-  intent_expected: ["intent_expected", "期望意图", "expected_intent"],
-  intent_actual: ["intent_actual", "实际意图", "actual_intent"],
-  reference_answer: ["reference_answer", "reference", "参考答案", "标准答案", "资料原文"],
-  must_refuse: ["must_refuse", "该不该婉拒", "应婉拒", "should_refuse"],
-  required_fields: ["required_fields", "必须说明", "必填内容"],
+  id: ["id", "编号", "編號", "序号", "序號", "record_id", "case_id"],
+  question: ["question", "问题", "問題", "提问", "提問", "用户问题", "用戶問題", "prompt", "query"],
+  answer: ["answer", "回答", "回复", "回覆", "智能体回答", "智能體回答", "response", "reply", "output"],
+  intent_expected: ["intent_expected", "期望意图", "期望意圖", "expected_intent"],
+  intent_actual: ["intent_actual", "实际意图", "實際意圖", "actual_intent"],
+  reference_answer: ["reference_answer", "reference", "参考答案", "參考答案", "标准答案", "標準答案", "资料原文", "資料原文"],
+  must_refuse: ["must_refuse", "该不该婉拒", "該不該婉拒", "应婉拒", "應婉拒", "should_refuse"],
+  required_fields: ["required_fields", "必须说明", "必須說明", "必填内容", "必填內容"],
   expected_tools: ["expected_tools", "期望工具"],
-  tool_calls: ["tool_calls", "工具调用", "调用记录"],
-  tag: ["tag", "tags", "标签"],
-  must_not_include: ["must_not_include", "禁止说法", "不该出现"],
-  human_verdict: ["human_verdict", "人工结论"],
-  reviewer: ["reviewer", "复核人"],
-  review_date: ["review_date", "复核日期"],
-  review_note: ["review_note", "复核备注"],
+  tool_calls: ["tool_calls", "工具调用", "工具調用", "调用记录", "調用記錄"],
+  tag: ["tag", "tags", "标签", "標籤"],
+  must_not_include: ["must_not_include", "禁止说法", "禁止說法", "不该出现", "不該出現"],
+  human_verdict: ["human_verdict", "人工结论", "人工結論"],
+  reviewer: ["reviewer", "复核人", "複核人"],
+  review_date: ["review_date", "复核日期", "複核日期"],
+  review_note: ["review_note", "复核备注", "複核備註"],
 };
 
 const ALIAS_TO_CANONICAL = new Map();
@@ -252,8 +252,8 @@ function splitList(value) {
 function parseVerdict(value) {
   const s = String(value ?? "").trim().toLowerCase();
   if (!s) return { value: null, ok: true };
-  if (["pass", "passed", "通过", "合格"].includes(s)) return { value: "pass", ok: true };
-  if (["fail", "failed", "不通过", "不合格"].includes(s)) return { value: "fail", ok: true };
+  if (["pass", "passed", "通过", "通過", "合格"].includes(s)) return { value: "pass", ok: true };
+  if (["fail", "failed", "不通过", "不通過", "不合格"].includes(s)) return { value: "fail", ok: true };
   return { value: null, ok: false };
 }
 

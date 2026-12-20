@@ -408,6 +408,7 @@ export function buildBoard({ evaluation, lang, fictional }) {
 
   return {
     brandName: t("brand"),
+    lang,
     doneTitle: t("board.done"),
     fictional,
     fictionalLabel: t("work.fictional"),
@@ -484,7 +485,10 @@ export function boardToMarkdown(board) {
 
 export function boardToCsv(board) {
   const esc = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
-  const header = ["分区", "哪一类", "编号", "问题", "实际回答", "资料里怎么写", "自动发现了什么", "还要人看什么", "处理步骤", "修改草稿", "自动再查", "人工验收"];
+  const header =
+    board.lang === "tw"
+      ? ["分區", "哪一類", "編號", "問題", "實際回答", "資料裡怎麼寫", "自動發現了什麼", "還要人看什麼", "處理步驟", "修改草稿", "自動再查", "人工驗收"]
+      : ["分区", "哪一类", "编号", "问题", "实际回答", "资料里怎么写", "自动发现了什么", "还要人看什么", "处理步骤", "修改草稿", "自动再查", "人工验收"];
   const lines = [header.join(",")];
   lines.push(["count", "affected", board.affectedRecordCount, board.countLine?.affected || "", "", "", "", "", "", "", "", ""].map(esc).join(","));
   lines.push(["count", "hits", board.ruleHitCount, board.countLine?.hits || "", "", "", "", "", "", "", "", ""].map(esc).join(","));

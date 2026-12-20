@@ -17,7 +17,7 @@ function brandIcon() {
   return svg;
 }
 
-const sampleByLang = { zh: runSamplePair("zh"), en: runSamplePair("en") };
+const sampleByLang = { zh: runSamplePair("zh"), en: runSamplePair("en"), tw: runSamplePair("tw") };
 const state = {
   lang: "zh",
   trial: { a: null, b: null, error: null, purpose: "", rules: "" },
@@ -93,7 +93,7 @@ function render() {
       href: pageHref(state.lang, "presale"),
       class: route.view === "presale" ? "is-on" : "",
       "aria-current": route.view === "presale" ? "page" : null,
-      text: state.lang === "en" ? "Eval Kit" : "评测包",
+      text: state.lang === "en" ? "Eval Kit" : state.lang === "tw" ? "評測包" : "评测包",
     }),
   ]);
   const menuButton = h("button", {
@@ -118,9 +118,15 @@ function render() {
   const langBox = h("div", { class: "lang", role: "group", "aria-label": t("a11y.lang") }, [
     h("button", {
       type: "button",
-      text: "中文",
+      text: "简体",
       "aria-pressed": state.lang === "zh" ? "true" : "false",
       onclick: () => setLang("zh"),
+    }),
+    h("button", {
+      type: "button",
+      text: "繁體",
+      "aria-pressed": state.lang === "tw" ? "true" : "false",
+      onclick: () => setLang("tw"),
     }),
     h("button", {
       type: "button",

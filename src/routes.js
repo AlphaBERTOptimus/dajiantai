@@ -1,6 +1,6 @@
 export function pageHref(lang, page) {
-  const prefix = lang === "en" ? "/en" : "";
-  if (page === "home") return lang === "en" ? "/en/" : "/";
+  const prefix = lang === "en" ? "/en" : lang === "tw" ? "/tw" : "";
+  if (page === "home") return prefix ? `${prefix}/` : "/";
   if (page === "sample") return `${prefix}/sample/`;
   if (page === "trial") return `${prefix}/trial/`;
   if (page === "presale") return `${prefix}/agent-eval-kit/`;
@@ -15,6 +15,9 @@ export function parseRoute(pathname = "/", hash = "") {
   let lang = "zh";
   if (path === "/en" || path.startsWith("/en/")) {
     lang = "en";
+    path = path.slice(3) || "/";
+  } else if (path === "/tw" || path.startsWith("/tw/")) {
+    lang = "tw";
     path = path.slice(3) || "/";
   }
   if (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
@@ -44,9 +47,10 @@ export function parseRoute(pathname = "/", hash = "") {
 }
 
 export function switchLangPath(pathname, lang) {
-  let path = String(pathname || "/").replace(/^\/en(?=\/|$)/, "") || "/";
+  let path = String(pathname || "/").replace(/^\/(en|tw)(?=\/|$)/, "") || "/";
   if (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
   if (!path) path = "/";
-  if (lang === "en") return path === "/" ? "/en/" : `/en${path}/`;
-  return path === "/" ? "/" : `${path}/`;
+  const prefix = lang === "en" ? "/en" : lang === "tw" ? "/tw" : "";
+  if (!prefix) return path === "/" ? "/" : `${path}/`;
+  return path === "/" ? `${prefix}/` : `${prefix}${path}/`;
 }

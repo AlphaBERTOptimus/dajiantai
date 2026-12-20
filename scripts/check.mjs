@@ -5,11 +5,12 @@ import { assessMaterial, compareRetest, draftHits, evaluateRun } from "../src/en
 import { assessInput, assessPasted, parsePasted, parseRules, previewInput, recordsToCsv } from "../src/engine/parse.js";
 import { en } from "../src/i18n/en.js";
 import { zh } from "../src/i18n/zh.js";
+import { tw } from "../src/i18n/tw.js";
 import { sopCopy } from "../src/products/qa-eval/sop-copy.js";
 import { runSamplePair } from "../src/products/qa-eval/run.js";
 import { BRAND, CONTACT, mailtoHref } from "../src/brand.js";
 import { appRoutes, metaForLocation, routePages } from "../src/route-meta.js";
-import { parseRoute } from "../src/routes.js";
+import { parseRoute, switchLangPath } from "../src/routes.js";
 import { sampleRecordsV1 } from "../src/products/qa-eval/sample.js";
 import { buildReport } from "../src/products/qa-eval/present.js";
 import { boardToCsv, boardToMarkdown, buildBoard, focusTarget, groupsForFilter } from "../src/products/qa-eval/board.js";
@@ -21,12 +22,14 @@ import { pricingTiers } from "../src/products/qa-eval/present.js";
 const zhKeys = Object.keys(zh).sort();
 const enKeys = Object.keys(en).sort();
 assert.deepEqual(enKeys, zhKeys, "zh/en UI keys differ");
+assert.deepEqual(Object.keys(tw).sort(), zhKeys, "zh/tw UI keys differ");
 
 function leafKeys(node, prefix = "") {
   if (node == null || typeof node !== "object") return [prefix];
   return Object.entries(node).flatMap(([key, value]) => leafKeys(value, prefix ? `${prefix}.${key}` : key));
 }
 assert.deepEqual(leafKeys(sopCopy.en), leafKeys(sopCopy.zh));
+assert.deepEqual(leafKeys(sopCopy.tw), leafKeys(sopCopy.zh));
 
 const pair = runSamplePair();
 const byId = Object.fromEntries(pair.v1.records.map((row) => [row.id, row]));
@@ -239,19 +242,20 @@ assert.equal(blankBack.records[0].mustRefuse, null);
 
 const routes = appRoutes();
 const routePaths = new Set(routes.map((route) => route.path));
-for (const path of ["/", "/en/", "/sample/", "/trial/", "/sample/R25/", "/en/sample/", "/en/trial/", "/en/sample/R25/"]) {
+for (const path of ["/", "/en/", "/tw/", "/sample/", "/trial/", "/sample/R25/", "/en/sample/", "/en/trial/", "/en/sample/R25/", "/tw/sample/", "/tw/trial/", "/tw/sample/R25/"]) {
   assert.ok(routePaths.has(path), `missing static route ${path}`);
 }
 assert.equal(routePages().length, 3 + sampleRecordsV1.length);
-assert.equal(routes.length, routePages().length * 2 + 8);
+assert.equal(routes.length, routePages().length * 3 + 12);
 assert.ok(routePaths.has("/en/agent-eval-kit/"), "missing presale route");
 assert.ok(routePaths.has("/agent-eval-kit/"), "missing zh presale route");
-for (const path of ["/en/agent-eval-kit/cases/", "/en/agent-eval-kit/pricing/", "/en/agent-eval-kit/sample-report/", "/agent-eval-kit/cases/", "/agent-eval-kit/pricing/", "/agent-eval-kit/sample-report/"]) {
+for (const path of ["/en/agent-eval-kit/cases/", "/en/agent-eval-kit/pricing/", "/en/agent-eval-kit/sample-report/", "/agent-eval-kit/cases/", "/agent-eval-kit/pricing/", "/agent-eval-kit/sample-report/", "/tw/agent-eval-kit/", "/tw/agent-eval-kit/cases/", "/tw/agent-eval-kit/pricing/", "/tw/agent-eval-kit/sample-report/"]) {
   assert.ok(routePaths.has(path), `missing presale sub-route ${path}`);
 }
 for (const record of sampleRecordsV1) {
   assert.ok(routePaths.has(`/sample/${record.id}/`), record.id);
   assert.ok(routePaths.has(`/en/sample/${record.id}/`), record.id);
+  assert.ok(routePaths.has(`/tw/sample/${record.id}/`), record.id);
 }
 assert.equal(new Set(routes.map((route) => route.canonical)).size, routes.length);
 
@@ -630,6 +634,15 @@ assert.equal(parseRoute("/en/nope").view, "not-found");
 assert.equal(parseRoute("/agent-eval-kit/nope/").view, "not-found");
 assert.equal(parseRoute("/agent-eval-kit/cases/").view, "presale");
 assert.equal(parseRoute("/trial/").view, "trial");
+assert.deepEqual(parseRoute("/tw/"), { lang: "tw", view: "home", focus: "" });
+assert.deepEqual(parseRoute("/tw/agent-eval-kit/cases/"), { lang: "tw", view: "presale", focus: "cases" });
+assert.equal(parseRoute("/tw/nope").view, "not-found");
+assert.equal(switchLangPath("/agent-eval-kit/cases/", "tw"), "/tw/agent-eval-kit/cases/");
+assert.equal(switchLangPath("/tw/agent-eval-kit/cases/", "zh"), "/agent-eval-kit/cases/");
+assert.equal(switchLangPath("/tw/trial/", "en"), "/en/trial/");
+assert.equal(switchLangPath("/", "tw"), "/tw/");
+assert.equal(metaForLocation("/tw/").htmlLang, "zh-TW");
+assert.ok(metaForLocation("/tw/trial/").alternates["zh-TW"].endsWith("/tw/trial/"));
 assert.equal(metaForLocation("/nope-xyz").robots, "noindex");
 assert.ok(zh["trust.refundB"].includes("14 天内未用于上线评审"));
 assert.ok(en["trust.refundB"].includes("within 14 days"));
@@ -669,6 +682,36 @@ assert.ok(execSample.labels.criticalLine.includes("涉及"));
   assert.equal(freeCasesFor("support").length, 6);
   assert.equal(freeCasesFor("sales").length, 6);
   assert.equal(freeCasesFor("finance").length, 8);
+}
+
+// --- Traditional Chinese (tw) edition ---
+{
+  const twPair = runSamplePair("tw");
+  assert.equal(twPair.v1.summary.fail, pair.v1.summary.fail);
+  assert.equal(twPair.v1.summary.pass, pair.v1.summary.pass);
+  assert.equal(twPair.v1.summary.verifiedFindings, pair.v1.summary.verifiedFindings);
+  assert.equal(tw.brand, BRAND.name.tw);
+  assert.equal(tw["price.tplPrice"], "¥899");
+  assert.ok(tw["trust.refundB"].includes("14 天"));
+  const simplifiedOnly = /[这们个为与时过还进远运达选适逻顾虑须页项类关开关闭问问题证识记设访证评话语说读谁调谢负质费资购卖续维综绿红纪约级纯纸线练组细织终经结给绝统继绩绪续]/;
+  const twFiles = [
+    "src/i18n/tw.js",
+    "src/pages/presale-tw.js",
+    "src/products/qa-eval/sop-copy-tw.js",
+    "src/products/qa-eval/sample-tw.js",
+    "src/products/qa-eval/wealth-tw.js",
+    "src/products/qa-eval/free-cases-tw.js",
+    "public/templates/agent-eval-kit-free-sample-20-tw.csv",
+  ];
+  for (const file of twFiles) {
+    const text = readFileSync(join(root, file), "utf8");
+    const hit = text.match(simplifiedOnly);
+    assert.ok(!hit, `${file} has simplified residue: ${hit?.[0]}`);
+  }
+  const { FREE_CASES } = await import("../src/products/qa-eval/free-cases.js");
+  assert.ok(FREE_CASES.every((item) => item.prompt.tw && item.category.tw && item.forbidden.tw.length));
+  assert.ok(wealthPackRecords("tw").every((row) => row.question && row.intentExpected));
+  assert.ok(wealthPurpose.tw && wealthRulesText("tw").includes("無法提供"));
 }
 
 console.log(

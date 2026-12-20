@@ -552,7 +552,7 @@ export function renderWorkspace(main, ctx, view) {
                 }),
                 h("a", {
                   class: "btn btn-line",
-                  href: ctx.lang === "en" ? "/en/agent-eval-kit/pricing/" : "/agent-eval-kit/pricing/",
+                  href: pageHref(ctx.lang, "presale:pricing"),
                   text: t("connect.nextPricing"),
                 }),
               ]),

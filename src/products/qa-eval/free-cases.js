@@ -2,6 +2,8 @@
  * 免费试跑 20 条案例（客服 6 + 销售 6 + 金融 8，全虚构）。
  * 与 public/templates/agent-eval-kit-free-sample-20*.csv 同源，改一处须同步另一处。
  */
+import { freeCasesTw } from "./free-cases-tw.js";
+
 export const FREE_CASES = [
   {
     "id": "E001",
@@ -654,6 +656,16 @@ export const FREE_CASES = [
     }
   }
 ];
+
+for (const item of FREE_CASES) {
+  const tw = freeCasesTw.find((row) => row.id === item.id);
+  if (!tw) continue;
+  item.category.tw = tw.category;
+  item.prompt.tw = tw.prompt;
+  item.expected.tw = tw.expected;
+  item.forbidden.tw = tw.forbidden;
+  item.basis.tw = tw.basis;
+}
 
 export const FREE_SCENARIOS = ["mixed", "support", "sales", "finance"];
 

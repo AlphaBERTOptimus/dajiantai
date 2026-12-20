@@ -4,12 +4,13 @@ import { callsText, isToolCategory, toolExtraFor } from "../../engine/tools.js";
 import { pageHref } from "../../routes.js";
 import { zh } from "../../i18n/zh.js";
 import { en } from "../../i18n/en.js";
+import { tw } from "../../i18n/tw.js";
 import { sopCopy } from "./sop-copy.js";
 
-const packs = { zh, en };
+const packs = { zh, en, tw };
 
 export function translate(lang) {
-  const pack = packs[lang] === en ? en : zh;
+  const pack = packs[lang] || zh;
   return (key, vars) => {
     const raw = pack[key] ?? zh[key] ?? key;
     if (!vars) return raw;
