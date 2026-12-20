@@ -888,3 +888,7 @@ body:has(main.kit-lab) .header-inner { min-height: 60px; }
   .kit-lab .kit-metrics div { border-left: 0; padding-left: 0; }
   .kit-lab .kit-verdict { font-size: 1.45rem; }
 }
+
+.connect-next { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(22, 29, 38, 0.14); }
+.connect-next h3 { margin: 0 0 8px; }
+.connect-next-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }

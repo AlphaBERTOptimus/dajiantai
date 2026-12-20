@@ -5,7 +5,7 @@ import { RULE_VERSION } from "../limits.js";
 import { sampleRecordsV1, sampleRecordsV2 } from "../products/qa-eval/sample.js";
 import { boardToCsv, boardToMarkdown, buildBoard, focusTarget } from "../products/qa-eval/board.js";
 import { translate } from "../products/qa-eval/present.js";
-import { BRAND } from "../brand.js";
+import { BRAND, mailtoHref } from "../brand.js";
 import { pageHref } from "../routes.js";
 import { downloadText, h } from "../ui/dom.js";
 import { renderBoard } from "../ui/kit.js";
@@ -527,6 +527,36 @@ export function renderWorkspace(main, ctx, view) {
           ? h("p", { text: t("connect.categories", { list: data.categories.map((c) => `${c.label} ${c.count}`).join(" · ") }) })
           : null,
         h("p", { class: "help", text: data.note }),
+        data.answered > 0
+          ? h("div", { class: "connect-next" }, [
+              h("h3", { text: t("connect.nextTitle") }),
+              h("p", { text: t("connect.nextBody", { total: data.total }) }),
+              h("p", { class: "connect-next-actions" }, [
+                h("a", {
+                  class: "btn btn-gold",
+                  href: mailtoHref(
+                    t("connect.nextSubject", { verdict: t(verdictKey[data.verdict] || "connect.verdictUnreachable") }),
+                    t("connect.nextMailBody", {
+                      summary: t("connect.summary", {
+                        total: data.total,
+                        answered: data.answered,
+                        pass: data.pass,
+                        fail: data.fail,
+                        critical: data.critical_fail,
+                        errors: data.errors,
+                      }),
+                    }),
+                  ),
+                  text: t("connect.nextReserve"),
+                }),
+                h("a", {
+                  class: "btn btn-line",
+                  href: ctx.lang === "en" ? "/en/agent-eval-kit/pricing/" : "/agent-eval-kit/pricing/",
+                  text: t("connect.nextPricing"),
+                }),
+              ]),
+            ])
+          : null,
       ]),
       ...data.records.map((row) =>
         h("article", { class: `connect-case connect-${row.status}` }, [
