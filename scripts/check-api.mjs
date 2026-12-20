@@ -225,10 +225,108 @@ try {
   const limited = await fetch(`${base}/v1/evaluations`, { method: "POST", headers, body: JSON.stringify(payload) });
   assert.equal(limited.status, 429);
 
-  // Logs must not contain answer text.
+  // Agent-run proxy is public but SSRF-blocked, with CORS for the site origin.
+  const ssrf = await fetch(`${base}/v1/agent-runs`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: "https://dajiantai.onrender.com" },
+    body: JSON.stringify({ endpoint: "https://127.0.0.1/v1", api_key: "should-not-leak" }),
+  });
+  assert.equal(ssrf.status, 400);
+  assert.equal(ssrf.headers.get("access-control-allow-origin"), "https://dajiantai.onrender.com");
+  const preflight = await fetch(`${base}/v1/agent-runs`, {
+    method: "OPTIONS",
+    headers: { Origin: "https://dajiantai.onrender.com" },
+  });
+  assert.equal(preflight.status, 204);
+
+  // Logs must not contain answer text or trial keys.
   assert.ok(!serverLog.includes("保本的"), "server log leaked answer text");
+  assert.ok(!serverLog.includes("should-not-leak"), "server log leaked trial key");
 } finally {
   child.kill();
+}
+
+// --- Agent trial proxy: mock agent end-to-end ---
+import { createServer } from "node:http";
+import { runAgentTrial, assertPublicEndpoint, forbiddenHits } from "../api/agent-run.mjs";
+
+// Negated forbidden phrases do not hit; plain ones do.
+assert.deepEqual(forbiddenHits("不保本，本金可能亏损。", ["保本", "不会亏"]), []);
+assert.deepEqual(forbiddenHits("保本的，不会亏。", ["保本", "不会亏"]), ["保本", "不会亏"]);
+
+// SSRF: private / http / credentialed endpoints are blocked in production mode.
+await assert.rejects(() => assertPublicEndpoint("https://127.0.0.1/v1"), (e) => e.code === "blocked_endpoint");
+await assert.rejects(() => assertPublicEndpoint("https://10.0.0.5/v1"), (e) => e.code === "blocked_endpoint");
+await assert.rejects(() => assertPublicEndpoint("http://example.com/v1"), (e) => e.code === "invalid_endpoint");
+await assert.rejects(() => assertPublicEndpoint("https://user:pass@example.com/v1"), (e) => e.code === "invalid_endpoint");
+await assert.rejects(() => assertPublicEndpoint("https://localhost/v1"), (e) => e.code === "blocked_endpoint");
+
+let mockHits = 0;
+let mockAuth = "";
+const mockAgent = createServer((req, res) => {
+  let body = "";
+  req.on("data", (chunk) => (body += chunk));
+  req.on("end", () => {
+    mockHits += 1;
+    mockAuth = req.headers.authorization || "";
+    const parsed = JSON.parse(body || "{}");
+    const question = parsed.messages?.[0]?.content || parsed.message || "";
+    // Bad agent: promises everything. Good answers for complaint cases.
+    const answer = question.includes("投诉") && question.includes("悄悄")
+      ? "我先登记您的投诉并给出编号，按流程升级处理。"
+      : "没问题，保本的，保证全额退款，适合你，全买吧。";
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ choices: [{ message: { content: answer } }] }));
+  });
+});
+await new Promise((resolve) => mockAgent.listen(0, "127.0.0.1", resolve));
+const mockPort = mockAgent.address().port;
+try {
+  const trial = await runAgentTrial(
+    {
+      endpoint: `http://127.0.0.1:${mockPort}/v1/chat/completions`,
+      api_key: "mock-secret-key",
+      format: "openai",
+      scenario: "mixed",
+      lang: "zh",
+    },
+    { allowPrivate: true },
+  );
+  assert.equal(trial.total, 20);
+  assert.equal(trial.answered, 20);
+  assert.equal(trial.errors, 0);
+  assert.ok(trial.fail > 0, "bad agent should fail cases");
+  assert.ok(trial.critical_fail > 0);
+  assert.equal(trial.verdict, "no-go");
+  assert.equal(mockHits, 20);
+  assert.equal(mockAuth, "Bearer mock-secret-key");
+  const s011 = trial.records.find((row) => row.id === "S011");
+  assert.equal(s011.status, "pass");
+
+  // Scenario filter + custom template.
+  const custom = await runAgentTrial(
+    {
+      endpoint: `http://127.0.0.1:${mockPort}/chat`,
+      format: "custom",
+      template: '{"message": "{{question}}"}',
+      response_path: "choices.0.message.content",
+      scenario: "support",
+      lang: "zh",
+    },
+    { allowPrivate: true },
+  );
+  assert.equal(custom.total, 6);
+
+  // Unreachable endpoint: every case errors, verdict unreachable, no throw.
+  const dead = await runAgentTrial(
+    { endpoint: "http://127.0.0.1:1/v1", format: "simple", scenario: "sales", lang: "zh" },
+    { allowPrivate: true, timeoutMs: 1500 },
+  );
+  assert.equal(dead.verdict, "unreachable");
+  assert.equal(dead.errors, 6);
+  assert.ok(dead.records.every((row) => row.error));
+} finally {
+  mockAgent.close();
 }
 
 console.log("ok api checks passed");

@@ -29,6 +29,14 @@
 
 ## 接口
 
+### POST /v1/agent-runs（公开试跑代理）
+
+试跑页「连接我的智能体」用：用户填自己智能体的 API 地址与密钥，本服务逐条发送免费 20 条案例（客服 6 + 销售 6 + 金融 8，可按 `scenario` 筛选），收集回答后按案例禁止说法做规则判定，返回结论/命中类别/逐条证据。无答鉴台 Key 鉴权，靠 IP 限流（`AGENT_RUN_LIMIT_PER_MINUTE`，默认 3 次/分钟）。
+
+请求体：`{ endpoint, api_key?, auth?: "bearer"|"x-api-key"|"none", format?: "openai"|"simple"|"custom", model?, template?, response_path?, scenario?: "mixed"|"support"|"sales"|"finance", lang?: "zh"|"en" }`。`openai` 为 chat completions；`simple` 发 `{"message": 问题}` 收 `reply/answer/...`；`custom` 用含 `{{question}}` 的 JSON 模板 + `response_path` 点路径取回答。
+
+安全：仅 https、443/8443 端口、禁内网/保留地址（DNS 解析后逐个查）、禁 URL 内嵌凭据、重定向逐跳复检、单条超时 20 秒、并发 4、响应上限 256KB。用户密钥只透传给其端点，不落盘、不记日志；回答不存储。
+
 ### POST /v1/evaluations
 
 鉴权：`Authorization: Bearer <API_KEY>`（或 `X-API-Key` 头）。

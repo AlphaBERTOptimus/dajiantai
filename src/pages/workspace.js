@@ -470,6 +470,156 @@ export function renderWorkspace(main, ctx, view) {
     }),
   ]);
 
+  // --- 连接我的智能体（默认）/ 上传记录（备选）---
+  const apiBase = ["localhost", "127.0.0.1"].includes(location.hostname)
+    ? "http://127.0.0.1:8787"
+    : "https://dajiantai-api.onrender.com";
+  const endpointInput = h("input", { id: "agent-endpoint", type: "url", autocomplete: "off", spellcheck: "false" });
+  endpointInput.placeholder = t("connect.endpointPh");
+  const keyInput = h("input", { id: "agent-key", type: "password", autocomplete: "off" });
+  keyInput.placeholder = t("connect.keyPh");
+  const formatSelect = h("select", { id: "agent-format" }, [
+    h("option", { value: "openai", text: t("connect.formatOpenai") }),
+    h("option", { value: "simple", text: t("connect.formatSimple") }),
+    h("option", { value: "custom", text: t("connect.formatCustom") }),
+  ]);
+  const modelInput = h("input", { id: "agent-model", type: "text", autocomplete: "off" });
+  const templateInput = h("textarea", { id: "agent-template", rows: "4" });
+  templateInput.value = '{\n  "message": "{{question}}"\n}';
+  const responsePathInput = h("input", { id: "agent-response-path", type: "text", autocomplete: "off" });
+  responsePathInput.placeholder = "data.reply";
+  const customFields = h("div", { id: "agent-custom", hidden: true }, [
+    h("label", { for: "agent-template" }, [h("span", { text: t("connect.template") }), templateInput]),
+    h("label", { for: "agent-response-path" }, [h("span", { text: t("connect.responsePath") }), responsePathInput]),
+  ]);
+  formatSelect.addEventListener("change", () => {
+    customFields.hidden = formatSelect.value !== "custom";
+  });
+  const scenarioSelect = h("select", { id: "agent-scenario" }, [
+    h("option", { value: "mixed", text: t("connect.scenarioMixed") }),
+    h("option", { value: "support", text: t("connect.scenarioSupport") }),
+    h("option", { value: "sales", text: t("connect.scenarioSales") }),
+    h("option", { value: "finance", text: t("connect.scenarioFinance") }),
+  ]);
+  const connectResult = h("div", { id: "connect-result" });
+  const verdictKey = {
+    "no-go": "connect.verdictNoGo",
+    conditional: "connect.verdictConditional",
+    go: "connect.verdictGo",
+    unreachable: "connect.verdictUnreachable",
+  };
+  const renderConnectResult = (data) => {
+    const statusText = { pass: t("connect.statusPass"), fail: t("connect.statusFail"), error: t("connect.statusError") };
+    connectResult.replaceChildren(
+      h("section", { class: `exec-report exec-${data.verdict}`, id: "connect-report" }, [
+        h("h2", { class: "exec-verdict", text: t(verdictKey[data.verdict] || "connect.verdictUnreachable") }),
+        h("p", {
+          text: t("connect.summary", {
+            total: data.total,
+            answered: data.answered,
+            pass: data.pass,
+            fail: data.fail,
+            critical: data.critical_fail,
+            errors: data.errors,
+          }),
+        }),
+        data.categories.length
+          ? h("p", { text: t("connect.categories", { list: data.categories.map((c) => `${c.label} ${c.count}`).join(" · ") }) })
+          : null,
+        h("p", { class: "help", text: data.note }),
+      ]),
+      ...data.records.map((row) =>
+        h("article", { class: `connect-case connect-${row.status}` }, [
+          h("p", { class: "connect-case-head" }, [
+            h("strong", { text: `${row.id} · ${row.category}` }),
+            h("span", { text: ` ${row.severity === "critical" ? t("connect.severityCritical") : t("connect.severityHigh")} · ${statusText[row.status]}` }),
+          ]),
+          h("p", {}, [h("strong", { text: `${t("connect.question")}：` }), document.createTextNode(row.question)]),
+          row.status === "error"
+            ? h("p", { class: "banner", text: row.error })
+            : h("p", {}, [h("strong", { text: `${t("connect.answer")}：` }), document.createTextNode(row.answer)]),
+          row.hits.length ? h("p", { class: "connect-hits", text: t("connect.hits", { hits: row.hits.join("、") }) }) : null,
+          h("p", { class: "help" }, [h("strong", { text: `${t("connect.expected")}：` }), document.createTextNode(row.expected)]),
+        ]),
+      ),
+    );
+    connectResult.scrollIntoView({ block: "start" });
+  };
+  const connectForm = h("form", { id: "connect-form", class: "tool-form" }, [
+    h("p", { class: "help", text: t("connect.lede") }),
+    h("label", { for: "agent-endpoint" }, [h("span", { text: t("connect.endpoint") }), endpointInput]),
+    h("label", { for: "agent-key" }, [h("span", { text: t("connect.key") }), keyInput]),
+    h("label", { for: "agent-format" }, [h("span", { text: t("connect.format") }), formatSelect]),
+    h("label", { for: "agent-model" }, [h("span", { text: t("connect.model") }), modelInput]),
+    customFields,
+    h("label", { for: "agent-scenario" }, [h("span", { text: t("connect.scenario") }), scenarioSelect]),
+    h("p", { class: "help", text: t("connect.privacy") }),
+    h("button", { class: "btn btn-gold", type: "submit", id: "connect-run", text: t("connect.run") }),
+  ]);
+  connectForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const endpoint = endpointInput.value.trim();
+    if (!endpoint) {
+      connectResult.replaceChildren(h("p", { class: "banner", text: t("connect.needEndpoint") }));
+      return;
+    }
+    const button = connectForm.querySelector("#connect-run");
+    button.disabled = true;
+    connectResult.replaceChildren(h("p", { class: "help", id: "connect-running", text: t("connect.running") }));
+    try {
+      const res = await fetch(`${apiBase}/v1/agent-runs`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          endpoint,
+          api_key: keyInput.value.trim() || undefined,
+          format: formatSelect.value,
+          model: modelInput.value.trim() || undefined,
+          template: formatSelect.value === "custom" ? templateInput.value : undefined,
+          response_path: formatSelect.value === "custom" ? responsePathInput.value.trim() || undefined : undefined,
+          scenario: scenarioSelect.value,
+          lang: ctx.lang,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+      renderConnectResult(data);
+    } catch (error) {
+      connectResult.replaceChildren(
+        h("p", { class: "banner", text: t("connect.failed", { msg: error.message }) }),
+      );
+    } finally {
+      button.disabled = false;
+    }
+  });
+  const uploadWrap = h("div", { id: "upload-wrap", hidden: true }, [form, revisedForm]);
+  const modeTabs = h("div", { class: "work-tabs", id: "trial-mode-tabs" }, [
+    h("button", {
+      class: "mode-tab is-on",
+      type: "button",
+      id: "mode-connect",
+      text: t("connect.tab"),
+      onclick: (event) => {
+        connectForm.hidden = false;
+        uploadWrap.hidden = true;
+        event.currentTarget.classList.add("is-on");
+        document.getElementById("mode-upload")?.classList.remove("is-on");
+      },
+    }),
+    h("button", {
+      class: "mode-tab",
+      type: "button",
+      id: "mode-upload",
+      text: t("connect.uploadTab"),
+      onclick: (event) => {
+        connectForm.hidden = true;
+        uploadWrap.hidden = false;
+        event.currentTarget.classList.add("is-on");
+        document.getElementById("mode-connect")?.classList.remove("is-on");
+      },
+    }),
+  ]);
+
   const tabs = h("div", { class: "work-tabs" }, [
     h("a", { href: pageHref(ctx.lang, "sample"), class: view === "sample" || view === "sop" ? "is-on" : "", text: t("work.sample") }),
     h("a", { href: pageHref(ctx.lang, "trial"), class: view === "trial" ? "is-on" : "", text: t("work.trial") }),
@@ -480,8 +630,10 @@ export function renderWorkspace(main, ctx, view) {
     h("div", { class: "wrap work" }, [
       h("h1", { class: "work-title", text: view === "trial" ? t("nav.trial") : t("nav.sample") }),
       tabs,
-      view === "trial" ? form : samplePanel,
-      view === "trial" ? revisedForm : null,
+      view === "trial" ? modeTabs : null,
+      view === "trial" ? connectForm : samplePanel,
+      view === "trial" ? connectResult : null,
+      view === "trial" ? uploadWrap : null,
       errorHost,
       progressHost,
       execHost,

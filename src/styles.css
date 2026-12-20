@@ -273,12 +273,32 @@ p { margin: 0 0 0.8em; }
   margin-bottom: 16px;
 }
 label { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; }
-input[type="file"], textarea {
+input[type="file"], textarea, input[type="url"], input[type="password"], input[type="text"], select {
   width: 100%;
   background: #fff;
   border: 1px solid rgba(22, 29, 38, 0.28);
   padding: 10px;
 }
+.mode-tab {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  cursor: pointer;
+}
+.mode-tab.is-on { background: var(--ink); color: #dde6ee; }
+.connect-case {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--line);
+  padding: 12px 16px;
+  margin-bottom: 10px;
+}
+.connect-case p { margin: 6px 0; overflow-wrap: anywhere; }
+.connect-fail { border-left-color: var(--bad); }
+.connect-pass { border-left-color: #2e7d4f; }
+.connect-error { border-left-color: var(--gold-deep); }
+.connect-hits { color: var(--bad); font-weight: 600; }
 textarea { min-height: 88px; resize: vertical; }
 .rules-preview {
   white-space: pre-wrap;

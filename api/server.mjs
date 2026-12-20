@@ -15,6 +15,7 @@
 import { createServer } from "node:http";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { ApiError, evaluateApi, rulePacksInfo } from "./evaluate-api.mjs";
+import { runAgentTrial } from "./agent-run.mjs";
 import { clientsFromEnv } from "./intent-models.mjs";
 
 const port = Number(process.env.PORT || 8787);
@@ -28,6 +29,38 @@ const apiKeys = (process.env.DAJIANTAI_API_KEYS || "")
 const intentClients = clientsFromEnv();
 const intentCache = new Map();
 const rateWindows = new Map(); // keyFingerprint -> { windowStart, count }
+// 试跑代理：公开端点，靠 IP 限流防滥用（每 IP 每分钟试跑次数）
+const agentRunLimit = Number(process.env.AGENT_RUN_LIMIT_PER_MINUTE) || 3;
+const agentRunWindows = new Map();
+const CORS_ORIGINS = new Set([
+  "https://dajiantai.onrender.com",
+  "http://localhost:5173",
+  "http://localhost:4173",
+  "http://127.0.0.1:5173",
+  "http://127.0.0.1:4173",
+]);
+
+function corsHeaders(req) {
+  const origin = req.headers.origin || "";
+  if (!CORS_ORIGINS.has(origin)) return {};
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    Vary: "Origin",
+  };
+}
+
+function agentRunLimited(ip) {
+  const now = Date.now();
+  const window = agentRunWindows.get(ip);
+  if (!window || now - window.windowStart >= 60000) {
+    agentRunWindows.set(ip, { windowStart: now, count: 1 });
+    return false;
+  }
+  window.count += 1;
+  return window.count > agentRunLimit;
+}
 
 function fingerprint(key) {
   return createHash("sha256").update(key).digest("hex").slice(0, 8);
@@ -68,13 +101,16 @@ function sendJson(res, status, body, extraHeaders = {}) {
   res.end(JSON.stringify(body));
 }
 
-function sendError(res, error) {
+function sendError(res, error, extraHeaders = {}) {
   if (error instanceof ApiError) {
-    sendJson(res, error.status, {
-      error: { code: error.code, message: error.message, ...(error.details ? { details: error.details } : {}) },
-    });
+    sendJson(
+      res,
+      error.status,
+      { error: { code: error.code, message: error.message, ...(error.details ? { details: error.details } : {}) } },
+      extraHeaders,
+    );
   } else {
-    sendJson(res, 500, { error: { code: "internal_error", message: "Internal error." } });
+    sendJson(res, 500, { error: { code: "internal_error", message: "Internal error." } }, extraHeaders);
   }
 }
 
@@ -110,12 +146,45 @@ const server = createServer(async (req, res) => {
         service: "dajiantai-api",
         auth_configured: apiKeys.length > 0,
         dual_model_configured: Boolean(intentClients),
+        agent_runs: true,
       });
       return;
     }
     if (req.method === "GET" && url.pathname === "/v1/rule-packs") {
       const lang = url.searchParams.get("lang") === "en" ? "en" : "zh";
       sendJson(res, 200, { rule_packs: rulePacksInfo(lang) });
+      return;
+    }
+    if (url.pathname === "/v1/agent-runs") {
+      // 公开试跑：用户填自己智能体的地址/密钥，我们逐条问免费案例。
+      // 密钥只透传不落盘不记日志（见 agent-run.mjs）；日志只记条数与状态。
+      const cors = corsHeaders(req);
+      if (req.method === "OPTIONS") {
+        res.writeHead(204, cors);
+        res.end();
+        return;
+      }
+      if (req.method !== "POST") {
+        status = 405;
+        throw new ApiError(405, "method_not_allowed", "Use POST.");
+      }
+      const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown")
+        .split(",")[0]
+        .trim();
+      if (agentRunLimited(ip)) {
+        status = 429;
+        sendJson(
+          res,
+          429,
+          { error: { code: "rate_limited", message: "试跑太频繁了，等一分钟再试。" } },
+          { ...cors, "Retry-After": "60" },
+        );
+        return;
+      }
+      const payload = await readBody(req);
+      const result = await runAgentTrial(payload);
+      recordCount = result.total;
+      sendJson(res, 200, result, cors);
       return;
     }
     if (url.pathname !== "/v1/evaluations") {
@@ -154,7 +223,7 @@ const server = createServer(async (req, res) => {
   } catch (error) {
     status = error instanceof ApiError ? error.status : 500;
     if (!(error instanceof ApiError)) console.error("internal_error", error?.message);
-    sendError(res, error);
+    sendError(res, error, url.pathname === "/v1/agent-runs" ? corsHeaders(req) : {});
   } finally {
     log({
       method: req.method,

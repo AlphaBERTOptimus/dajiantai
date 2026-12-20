@@ -647,6 +647,20 @@ assert.ok(execSample.labels.criticalLine.includes("涉及"));
   assert.ok(!zhSample.includes(",critical,"), "zh free sample severity must be Chinese");
 }
 
+// --- Connect-my-agent trial is the default, upload stays as the fallback tab ---
+{
+  const workspaceSrc = readFileSync(join(root, "src/pages/workspace.js"), "utf8");
+  assert.ok(workspaceSrc.includes('id: "connect-form"'), "connect form must exist");
+  assert.ok(workspaceSrc.includes('id: "upload-wrap", hidden: true'), "upload mode must start hidden behind its tab");
+  assert.ok(workspaceSrc.includes("/v1/agent-runs"), "connect mode must call the agent-run proxy");
+  assert.ok(zh["connect.tab"] && en["connect.tab"], "connect copy must exist in both languages");
+  const { FREE_CASES, freeCasesFor } = await import("../src/products/qa-eval/free-cases.js");
+  assert.equal(FREE_CASES.length, 20);
+  assert.equal(freeCasesFor("support").length, 6);
+  assert.equal(freeCasesFor("sales").length, 6);
+  assert.equal(freeCasesFor("finance").length, 8);
+}
+
 console.log(
   `ok sample v1 fail=${pair.v1.summary.fail} verified=${pair.v1.summary.verifiedFindings} mean=${pair.v1.summary.mean} v2mean=${pair.v2.summary.mean}`,
 );
