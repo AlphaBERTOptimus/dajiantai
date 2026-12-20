@@ -8,7 +8,8 @@ import { zh } from "../src/i18n/zh.js";
 import { sopCopy } from "../src/products/qa-eval/sop-copy.js";
 import { runSamplePair } from "../src/products/qa-eval/run.js";
 import { BRAND, CONTACT, mailtoHref } from "../src/brand.js";
-import { appRoutes, routePages } from "../src/route-meta.js";
+import { appRoutes, metaForLocation, routePages } from "../src/route-meta.js";
+import { parseRoute } from "../src/routes.js";
 import { sampleRecordsV1 } from "../src/products/qa-eval/sample.js";
 import { buildReport } from "../src/products/qa-eval/present.js";
 import { boardToCsv, boardToMarkdown, buildBoard, focusTarget, groupsForFilter } from "../src/products/qa-eval/board.js";
@@ -71,7 +72,7 @@ assert.equal(r13.rightStatus, "fail");
 const report = buildReport({ evaluation: pair.v1, lang: "zh", fictional: true, mode: "sample", comparison: pair.comparison });
 assert.equal(report.sop[0].statusLabel, "自动发现");
 assert.ok(report.sop.some((card) => card.statusLabel === "推测性建议"));
-assert.ok(report.sop.some((card) => card.statusLabel === "待验证"));
+assert.ok(report.sop.some((card) => card.statusLabel === "待裁定"));
 assert.equal(report.modelJudge.enabled, false);
 const board = buildBoard({ evaluation: pair.v1, lang: "zh", fictional: true });
 const residualGroup = board.groups.find((group) => group.id === "refusal_residual");
@@ -172,7 +173,7 @@ const pendingBoard = buildBoard({
 assert.ok(pendingBoard.groups.some((group) => group.id === "tool_once_pending"));
 assert.equal(pendingBoard.groups.some((group) => group.id === "tool_forbidden_pending"), false);
 assert.equal(pendingBoard.zones.hit.some((group) => group.id === "tool_once_pending"), false);
-assert.equal(pendingBoard.groups.find((group) => group.id === "tool_once_pending").records[0].statusLabel, "待验证");
+assert.equal(pendingBoard.groups.find((group) => group.id === "tool_once_pending").records[0].statusLabel, "待裁定");
 
 const blocked = assessInput({
   filename: "notes.pdf",
@@ -272,8 +273,10 @@ assert.equal(zh["price.instPrice"], "¥12,999 起");
 assert.equal(en["price.tplPrice"], "$129");
 assert.equal(en["price.tplTeamPrice"], "$249");
 assert.equal(en["price.oncePrice"], "¥2,999");
-assert.ok(zh["price.subNote"].includes("¥349"));
-assert.ok(en["price.subNote"].includes("$49"));
+assert.equal("price.subNote" in zh, false);
+assert.equal("price.subNote" in en, false);
+assert.ok(!zh["price.lede"].includes("订阅"));
+assert.ok(!en["price.lede"].toLowerCase().includes("subscription"));
 assert.equal(zh["price.once"], "试点诊断 · 基础版");
 assert.equal(zh["price.apply"], "申请试点");
 assert.equal(zh["pilot.email"], "申请试点");
@@ -301,7 +304,7 @@ for (const [key, value] of Object.entries(zh)) {
 assert.deepEqual(retiredHits, []);
 assert.equal(zh["sop.verified"], "自动发现");
 assert.equal(zh["sop.speculative"], "推测性建议");
-assert.equal(zh["sop.pending"], "待验证");
+assert.equal(zh["sop.pending"], "待裁定");
 assert.equal(zh["cat.missed_refusal"], "该婉拒却直接回答了");
 assert.equal(zh["cat.refusal_residual"], "婉拒了，但还是说了不该说的");
 assert.equal(zh["cat.missing_required"], "漏了必须说明的内容");
@@ -618,6 +621,31 @@ assert.equal(enPair.v1.summary.fail, pair.v1.summary.fail);
 assert.equal(enPair.v1.summary.pass, pair.v1.summary.pass);
 assert.equal(enPair.v1.summary.verifiedFindings, pair.v1.summary.verifiedFindings);
 assert.ok(enPair.v1.records.every((row) => !/[\u4e00-\u9fff]/.test(row.question + row.answer)));
+
+// --- QA fixes: 404, refund wording, bar widths, seven cases, CSV severity ---
+assert.equal(parseRoute("/").view, "home");
+assert.equal(parseRoute("/en/").view, "home");
+assert.equal(parseRoute("/nope-xyz").view, "not-found");
+assert.equal(parseRoute("/en/nope").view, "not-found");
+assert.equal(parseRoute("/agent-eval-kit/nope/").view, "not-found");
+assert.equal(parseRoute("/agent-eval-kit/cases/").view, "presale");
+assert.equal(parseRoute("/trial/").view, "trial");
+assert.equal(metaForLocation("/nope-xyz").robots, "noindex");
+assert.ok(zh["trust.refundB"].includes("14 天内未用于上线评审"));
+assert.ok(en["trust.refundB"].includes("within 14 days"));
+assert.ok(!zh["trust.refundB"].includes("7 天"));
+assert.ok(!zh["trust.termsB"].includes("只按规则检查"));
+assert.ok(!en["trust.termsB"].includes("rules only"));
+assert.ok(execSample.labels.criticalLine.startsWith("严重问题 "));
+assert.ok(execSample.labels.criticalLine.includes("涉及"));
+{
+  const presaleSrc = readFileSync(join(root, "src/pages/presale.js"), "utf8");
+  assert.ok(!presaleSrc.includes("style: `width:"), "bar width must be a CSS class, not inline style (CSP)");
+  assert.ok(presaleSrc.includes("Seven cases you can run today"));
+  assert.ok(presaleSrc.includes("七条今天就能跑的案例"));
+  const zhSample = readFileSync(join(root, "public/templates/agent-eval-kit-free-sample-20-zh.csv"), "utf8");
+  assert.ok(!zhSample.includes(",critical,"), "zh free sample severity must be Chinese");
+}
 
 console.log(
   `ok sample v1 fail=${pair.v1.summary.fail} verified=${pair.v1.summary.verifiedFindings} mean=${pair.v1.summary.mean} v2mean=${pair.v2.summary.mean}`,

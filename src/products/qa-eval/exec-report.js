@@ -65,6 +65,7 @@ export function buildExecSummary({ evaluation, lang = "zh", retest = null }) {
       title: t("exec.title"),
       passRate: t("exec.passRate"),
       critical: t("exec.critical"),
+      criticalLine: t("exec.criticalLine", { n: critical, m: criticalIds.size }),
       categories: t("exec.categories"),
       retest: t("exec.retest"),
       resolved: t("retest.resolved"),
@@ -83,7 +84,7 @@ export function execToMarkdown(exec) {
     `**${exec.verdictLabel}** — ${exec.verdictNote}`,
     "",
     `- ${exec.labels.passRate}: ${exec.passRate}% (${exec.pass}/${exec.total})`,
-    `- ${exec.labels.critical}: ${exec.critical}${exec.criticalIds.length ? ` (${exec.criticalIds.join(", ")})` : ""}`,
+    `- ${exec.labels.criticalLine}${exec.criticalIds.length ? ` (${exec.criticalIds.join(", ")})` : ""}`,
   ];
   if (exec.categories.length) {
     lines.push("", `### ${exec.labels.categories}`, "");

@@ -39,7 +39,8 @@ export function parseRoute(pathname = "/", hash = "") {
     const sub = path.slice("/agent-eval-kit/".length);
     if (["cases", "pricing", "sample-report"].includes(sub)) return { lang, view: "presale", focus: sub };
   }
-  return { lang, view: "home", focus: "" };
+  if (path === "/") return { lang, view: "home", focus: "" };
+  return { lang, view: "not-found", focus: "" };
 }
 
 export function switchLangPath(pathname, lang) {

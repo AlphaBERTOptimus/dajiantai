@@ -132,7 +132,6 @@ export function renderHome(main, ctx) {
         h("h2", { text: t("price.title") }),
         h("p", { class: "lede", text: t("price.lede") }),
         priceHost,
-        h("p", { class: "support-note", text: t("price.subNote") }),
         h("p", { class: "support-note", text: t("price.support") }),
         h("div", { class: "btn-row" }, [
           h("a", { class: "btn btn-line", href: pageHref(ctx.lang, "sample"), text: t("price.sampleReport") }),

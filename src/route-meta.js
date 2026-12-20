@@ -17,6 +17,8 @@ const copy = {
     trialTitle: `${BRAND.name.zh}｜本地试跑`,
     trialDescription: "在浏览器里上传问答记录和业务规则，查看证据、修复步骤和复测结果。文件不会上传。",
     noscript: `${BRAND.name.zh}需要在浏览器里运行。问答记录不会上传。请启用 JavaScript。`,
+    notFoundTitle: `页面不存在｜${BRAND.name.zh}`,
+    notFoundDescription: "这个地址没有对应页面。返回答鉴台首页。",
   },
   en: {
     htmlLang: "en",
@@ -30,6 +32,8 @@ const copy = {
     trialTitle: `${BRAND.name.en} | Local trial`,
     trialDescription: "Upload a Q&A log and the business rules in the browser. See the evidence, fix steps, and retest. Files are not uploaded.",
     noscript: `${BRAND.name.en} runs in the browser. Q&A logs are not uploaded. Enable JavaScript.`,
+    notFoundTitle: `Page not found | ${BRAND.name.en}`,
+    notFoundDescription: "There is no page at this address. Return to the Dajiantai home page.",
   },
 };
 
@@ -97,6 +101,9 @@ export function routeMeta(lang, page) {
     const sub = PRESALE_SUB_META[lang][page.slice(8)] || PRESALE_META[lang];
     title = sub.title;
     description = sub.description;
+  } else if (page === "not-found") {
+    title = text.notFoundTitle;
+    description = text.notFoundDescription;
   } else if (page.startsWith("record:")) {
     const id = page.slice("record:".length);
     title = text.recordTitle(id);
@@ -121,6 +128,7 @@ export function routeMeta(lang, page) {
     ogLocale: text.locale,
     ogLocaleAlternate: lang === "en" ? copy.zh.locale : copy.en.locale,
     noscript: text.noscript,
+    robots: page === "not-found" ? "noindex" : "index, follow",
   };
 }
 
@@ -138,6 +146,12 @@ export function appRoutes() {
 
 export function metaForLocation(pathname, hash = "") {
   const route = parseRoute(pathname, hash);
+  if (route.view === "not-found") {
+    const meta = routeMeta(route.lang, "not-found");
+    meta.path = pathname;
+    meta.canonical = `${SITE_ORIGIN}${pathname}`;
+    return meta;
+  }
   let page = "home";
   if (route.view === "presale") page = route.focus && route.focus !== "overview" ? `presale:${route.focus}` : "presale";
   else if (route.view === "trial") page = "trial";

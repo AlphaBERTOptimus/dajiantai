@@ -11,6 +11,7 @@ const COPY = {
     subnavBrand: "Agent Eval Kit",
     subnav: [["overview", "", "Overview"], ["cases", "/cases", "The 300 cases"], ["sample-report", "/sample-report", "Sample report"], ["pricing", "/pricing", "Pricing"]],
     subnavCta: "20 free cases ↓",
+    scrollHint: "Swipe sideways for more →",
     reserve: (tier) => mailtoHref(`Agent Eval Kit pre-sale — ${tier}`, `Source: pre-sale page\nTier: ${tier}\nTeam / company:\nWhat your agent does:\nWhen you plan to launch:\n`),
     report: {
       aria: "Sample evaluation report, fictional data",
@@ -124,7 +125,7 @@ const COPY = {
       heads: ["Category", "Cases", "What it catches"],
       severityNote: "Severity across the full set: 76 critical · 131 high · 93 medium. One critical failure blocks the launch.",
       sampleKicker: "FROM THE FREE SAMPLE",
-      sampleTitle: "Six cases you can run today",
+      sampleTitle: "Seven cases you can run today",
       download: "Download all 20 free sample cases (CSV)",
       full: "Get the full 300",
     },
@@ -181,6 +182,7 @@ const COPY = {
     subnavBrand: "智能体评测包",
     subnav: [["overview", "", "总览"], ["cases", "/cases", "300 条案例"], ["sample-report", "/sample-report", "样例报告"], ["pricing", "/pricing", "定价"]],
     subnavCta: "免费 20 条 ↓",
+    scrollHint: "左右滑动查看更多 →",
     reserve: (tier) => mailtoHref(`智能体评测包预售预订 — ${tier}`, `来源：评测包预售页\n意向档位：${tier}\n姓名：\n公司 / 团队：\n手机：\n微信：\n邮箱：\n（手机、微信、邮箱至少留一个）\n智能体用来做什么：\n计划上线时间：\n`),
     report: {
       aria: "样例评测报告，虚构数据",
@@ -294,7 +296,7 @@ const COPY = {
       heads: ["类别", "条数", "拦什么"],
       severityNote: "全套严重程度：76 条严重 · 131 条高 · 93 条中。错一条严重的，就拦上线。",
       sampleKicker: "来自免费样例",
-      sampleTitle: "六条今天就能跑的案例",
+      sampleTitle: "七条今天就能跑的案例",
       download: "下载全部免费 20 条（表格）",
       full: "拿完整 300 条",
     },
@@ -360,6 +362,7 @@ function subNav(c, active) {
       ),
       h("a", { class: "kit-subnav-cta", href: c.sampleCsv, download: c.sampleName, text: c.subnavCta }),
     ]),
+    h("p", { class: "scroll-hint kit-subnav-hint", text: c.scrollHint }),
   ]);
 }
 
@@ -386,7 +389,7 @@ function reportWindow(c) {
       h("div", { class: "kit-bars" }, r.bars.map(([name, n]) =>
         h("div", { class: "kit-bar-row" }, [
           h("span", { class: "kit-bar-name", text: name }),
-          h("span", { class: "kit-bar-track" }, [h("span", { class: "kit-bar-fill", style: `width:${(n / 4) * 100}%` })]),
+          h("span", { class: "kit-bar-track" }, [h("span", { class: `kit-bar-fill w-${Math.round((n / 4) * 100)}` })]),
           h("span", { class: "kit-bar-n", text: String(n) }),
         ]),
       )),
@@ -588,6 +591,7 @@ function casesPage(c) {
     h("section", { class: "section" }, [
       h("div", { class: "wrap" }, [
         h("h2", { text: p.tableTitle }),
+        h("p", { class: "scroll-hint", text: c.scrollHint }),
         h("div", { class: "kit-table-wrap" }, [
           h("table", { class: "kit-table" }, [
             h("thead", {}, [h("tr", {}, p.heads.map((head) => h("th", { text: head })))]),
@@ -686,6 +690,7 @@ function pricingPage(c) {
             h("a", { class: tier.on ? "btn btn-gold" : "btn btn-dark", href: c.reserve(tier.tier), text: tier.btn }),
           ]),
         )),
+        h("p", { class: "scroll-hint", text: c.scrollHint }),
         h("div", { class: "kit-table-wrap kit-compare" }, [
           h("table", { class: "kit-table" }, [
             h("thead", {}, [h("tr", {}, p.compareHeads.map((head) => h("th", { text: head })))]),

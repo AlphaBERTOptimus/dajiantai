@@ -85,7 +85,7 @@ export function renderWorkspace(main, ctx, view) {
         h("p", { text: exec.verdictNote }),
         h("ul", { class: "exec-metrics" }, [
           h("li", { text: `${exec.labels.passRate}：${exec.passRate}%（${exec.pass}/${exec.total}）` }),
-          h("li", { text: `${exec.labels.critical}：${exec.critical}${exec.criticalIds.length ? `（${exec.criticalIds.join("、")}）` : ""}` }),
+          h("li", { text: `${exec.labels.criticalLine}${exec.criticalIds.length ? `（${exec.criticalIds.join("、")}）` : ""}` }),
           ...(exec.categories.length
             ? [h("li", { text: `${exec.labels.categories}：${exec.categories.map((item) => `${item.label} ${item.count}`).join(" · ")}` })]
             : []),

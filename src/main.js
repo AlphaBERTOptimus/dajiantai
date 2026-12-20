@@ -53,6 +53,7 @@ function applyRouteHead(pathname, hash) {
   document.title = meta.title;
   document.documentElement.lang = meta.htmlLang;
   setMeta("name", "description", meta.description);
+  setMeta("name", "robots", meta.robots || "index, follow");
   setMeta("property", "og:title", meta.title);
   setMeta("property", "og:site_name", meta.siteName);
   setMeta("property", "og:description", meta.description);
@@ -171,7 +172,21 @@ function render() {
   ctx.board = state.board;
   if (route.view === "presale") renderPresale(main, ctx);
   else if (route.view === "home") renderHome(main, ctx);
-  else renderWorkspace(main, ctx, route.view);
+  else if (route.view === "not-found") {
+    main.replaceChildren(
+      h("section", { class: "section" }, [
+        h("div", { class: "wrap" }, [
+          h("p", { class: "kicker", text: "404" }),
+          h("h1", { text: t("notFound.title") }),
+          h("p", { class: "lede", text: t("notFound.body") }),
+          h("div", { class: "btn-row" }, [
+            h("a", { class: "btn btn-gold", href: pageHref(state.lang, "home"), text: t("notFound.home") }),
+            h("a", { class: "btn btn-line", href: pageHref(state.lang, "presale"), text: t("notFound.kit") }),
+          ]),
+        ]),
+      ]),
+    );
+  } else renderWorkspace(main, ctx, route.view);
 
   if (route.view === "home") {
     const id = location.hash.replace("#", "");
