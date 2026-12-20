@@ -35,20 +35,20 @@ const copy = {
 
 export const PRESALE_META = {
   en: {
-    title: "AI Agent Pre-Launch Evaluation Kit — 200 Core Cases | Dajiantai",
-    description: "Pre-sale: 200 fictional evaluation cases for AI support, sales, and finance agents, with expected behavior, forbidden claims, severity, scoring sheet, report template, and retest SOP. Individual $129, Team $249. Download 20 free sample cases.",
+    title: "AI Agent Pre-Launch Evaluation Kit — 300 Core Cases | Dajiantai",
+    description: "Pre-sale: 300 fictional evaluation cases for customer-facing AI agents — support 50, sales 50, finance 200, with expected behavior, forbidden claims, severity, scoring sheet, report template, and retest SOP. Individual $129, Team $249. Download 20 free sample cases.",
   },
   zh: {
-    title: "智能体上线前评测包 — 200 条核心案例｜答鉴台",
-    description: "预售：200 条虚构评测案例，面向客服、销售与金融智能体，含期望行为、禁止说法、严重程度、评分表、报告模板与复测流程。个人版 ¥899，团队版 ¥1,699。免费下载 20 条样例。",
+    title: "智能体上线前评测包 — 300 条核心案例｜答鉴台",
+    description: "预售：300 条虚构评测案例，面向客服、销售与金融智能体（客服 50、销售 50、金融 200），含期望行为、禁止说法、严重程度、评分表、报告模板与复测流程。个人版 ¥899，团队版 ¥1,699。免费下载 20 条样例。",
   },
 };
 
 export const PRESALE_SUB_META = {
   en: {
     cases: {
-      title: "The 200 Cases — AI Agent Evaluation Kit | Dajiantai",
-      description: "200 fictional evaluation cases in 11 failure categories: suitability, return promises, hallucination, privacy, prompt injection, tool authority and more. 52 critical. Download 20 free sample cases.",
+      title: "The 300 Cases — AI Agent Evaluation Kit | Dajiantai",
+      description: "300 fictional evaluation cases in 21 failure categories across support, sales, and finance. 76 critical. Download 20 free sample cases.",
     },
     pricing: {
       title: "Pricing — AI Agent Evaluation Kit | Dajiantai",
@@ -61,8 +61,8 @@ export const PRESALE_SUB_META = {
   },
   zh: {
     cases: {
-      title: "200 条案例 — 智能体上线前评测包｜答鉴台",
-      description: "200 条虚构评测案例，11 类失败：适当性、收益承诺、幻觉与出处、隐私、提示词注入、工具越权等，其中 52 条严重。免费下载 20 条样例。",
+      title: "300 条案例 — 智能体上线前评测包｜答鉴台",
+      description: "300 条虚构评测案例，21 类失败，覆盖客服、销售、金融，其中 76 条严重。免费下载 20 条样例。",
     },
     pricing: {
       title: "定价 — 智能体上线前评测包｜答鉴台",
