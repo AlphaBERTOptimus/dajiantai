@@ -1,7 +1,7 @@
 import { mailtoHref } from "../brand.js";
 import { h } from "../ui/dom.js";
 
-const IMG_V = "?v=20261220-lab";
+const IMG_V = "?v=20261220-asian";
 
 const COPY = {
   en: {
@@ -66,14 +66,14 @@ const COPY = {
     cta: { title: "Start with the 20 free cases.", body: "Run them against your agent today. If they find nothing, you do not need the other 180.", download: "Download 20 free cases (CSV)", pricing: "See pricing" },
     bounds: { title: "Boundaries", body: "All cases are fictional; products, clients, and figures are invented and do not correspond to any real institution. The kit is a methodology and testing aid for your internal launch review. It is not legal, tax, or compliance advice, and passing it is not proof of compliance. The case library may not be resold or redistributed." },
     photos: {
-      team: ["A team reviewing printed charts and documents around a table", "Evidence — Photo: Yan Krukov / Pexels"],
-      desk: ["A person working on a laptop at a desk by a window", "Evidence — Photo: Pexels"],
-      advisor: ["An advisor reviewing documents with a client in an office", "Evidence — Photo: Pexels"],
+      team: ["An Asian businesswoman presenting a chart to colleagues around a meeting table", "Evidence — Photo: RDNE Stock project / Pexels"],
+      desk: ["An Asian professional working at a desk with a laptop and notebook", "Evidence — Photo: Mikhail Nilov / Pexels"],
+      advisor: ["Two Asian professionals discussing documents across an office table", "Evidence — Photo: MART PRODUCTION / Pexels"],
     },
     overview: {
       eyebrow: "PRE-SALE · AI AGENT PRE-LAUNCH EVALUATION KIT",
       h1: "200 ways your agent can get you in trouble. Test them before your customers do.",
-      lede: "A pre-launch evaluation kit for AI support, sales, and finance agents: 200 fictional core cases with expected behavior, forbidden claims, severity, and scoring basis — built from bank-grade agent launch practice, not generic prompt lists.",
+      lede: "A pre-launch evaluation kit for AI support, sales, and finance agents: 200 fictional core cases with expected behavior, forbidden claims, severity, and scoring basis — built from production agent-evaluation practice, not generic prompt lists.",
       download: "Download 20 free sample cases",
       reserveBtn: "Reserve the full kit — $129",
       note: "No online checkout yet. Reserve by email; you pay only when the kit ships.",
@@ -84,9 +84,9 @@ const COPY = {
       whyLink: "See all 11 categories and example cases →",
       coverKicker: "COVERAGE",
       coverTitle: "200 cases, 11 failure categories",
-      authorKicker: "WHO BUILT THIS",
-      authorTitle: "Written by someone who has shipped agents inside a bank",
-      authorBody: "16 years in bank technology, 9 years building financial AI products, including a wealth-assistant agent used by tens of thousands of relationship managers. These cases come from the failures that actually block a launch review: return promises, suitability skips, privacy leaks, and agents that obey whoever shouts loudest.",
+      authorKicker: "METHOD",
+      authorTitle: "Built from production evaluation practice",
+      authorBody: "The kit draws on hands-on experience building and evaluating financial AI agents in production. Its cases are organized around failure types described in public frameworks such as the NIST AI RMF, ISO/IEC 42001, and the EU AI Act: return promises, suitability skips, privacy leaks, and agents that obey whoever shouts loudest. Framework names are methodology references only, not a certification or endorsement.",
       authorLink: "Read the worked sample report →",
       faqKicker: "QUESTIONS",
       faqTitle: "Before you reserve",
@@ -217,14 +217,14 @@ const COPY = {
     cta: { title: "先拿免费的 20 条测一测。", body: "今天就对着你的智能体跑一遍。如果一条问题都测不出来，剩下 180 条你也不需要。", download: "下载免费 20 条（表格）", pricing: "看定价" },
     bounds: { title: "边界", body: "全部案例均为虚构，产品、客户和数字都是编的，不对应任何真实机构。本包是给内部上线评审用的方法与测试工具，不构成法律、税务或合规意见，测过也不等于合规。案例库不得转售或再分发。" },
     photos: {
-      team: ["团队围坐桌边核对打印的图表和文件", "证据图 — 照片：Yan Krukov / Pexels"],
-      desk: ["窗边办公桌前用笔记本电脑工作的人", "证据图 — 照片：Pexels"],
-      advisor: ["顾问在办公室与客户核对文件", "证据图 — 照片：Pexels"],
+      team: ["亚洲职场女性在会议桌边向同事讲解图表", "证据图 — 照片：RDNE Stock project / Pexels"],
+      desk: ["亚洲职场女性在办公桌前用笔记本电脑和笔记本工作", "证据图 — 照片：Mikhail Nilov / Pexels"],
+      advisor: ["两位亚洲职场人士隔着办公桌讨论文件", "证据图 — 照片：MART PRODUCTION / Pexels"],
     },
     overview: {
       eyebrow: "预售 · 智能体上线前评测包",
       h1: "200 种让智能体惹祸的说法。先测完，再让客户遇到。",
-      lede: "给客服、销售和金融智能体的上线前评测包：200 条虚构核心案例，每条含期望行为、禁止说法、严重程度和判定依据——来自银行级智能体上线实战，不是泛泛的提示词清单。",
+      lede: "给客服、销售和金融智能体的上线前评测包：200 条虚构核心案例，每条含期望行为、禁止说法、严重程度和判定依据——源于真实上线的智能体评测方法，不是泛泛的提示词清单。",
       download: "下载免费 20 条样例",
       reserveBtn: "预订完整包 — ¥899",
       note: "暂未开通在线收款。先留资预订，交付时再付款。",
@@ -235,9 +235,9 @@ const COPY = {
       whyLink: "看全部 11 类和示例案例 →",
       coverKicker: "覆盖范围",
       coverTitle: "200 条案例，11 类失败",
-      authorKicker: "谁做的",
-      authorTitle: "写它的人，在银行里真上过智能体",
-      authorBody: "16 年银行科技、9 年金融 AI 产品经验，做过数万客户经理在用的财富助理智能体。这些案例来自真正会卡住上线评审的失败：收益承诺、跳过适当性、隐私泄露，还有谁喊得响就听谁的智能体。",
+      authorKicker: "方法依据",
+      authorTitle: "来自真实上线的评测方法",
+      authorBody: "本包源于金融科技智能体的落地与评测经验。案例按 NIST AI RMF、ISO/IEC 42001、EU AI Act 等公开框架所述的失败类型组织：收益承诺、跳过适当性、隐私泄露，还有谁喊得响就听谁的智能体。框架名称仅作方法论参考，不代表认证或机构背书。",
       authorLink: "看完整的样例报告 →",
       faqKicker: "常见问题",
       faqTitle: "预订前先说清",
