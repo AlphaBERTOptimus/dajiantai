@@ -537,21 +537,21 @@ textarea { min-height: 88px; resize: vertical; }
 /* Eval Kit pre-sale pages — editorial layout, real photos, product window */
 .nav-links a.is-on { color: var(--gold); border-bottom: 2px solid var(--gold); padding-bottom: 2px; }
 .kit-subnav { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 72px; z-index: 15; }
-.kit-subnav-inner { display: flex; align-items: center; gap: 22px; min-height: 52px; overflow-x: auto; white-space: nowrap; }
+.kit-subnav-inner { display: flex; align-items: center; gap: 22px; min-height: 44px; overflow-x: auto; white-space: nowrap; }
 .kit-subnav-brand { font-weight: 700; letter-spacing: 0.04em; }
 .kit-subnav a { text-decoration: none; color: var(--ink-soft); padding: 6px 2px; }
 .kit-subnav a.is-on { color: var(--ink); font-weight: 700; border-bottom: 3px solid var(--gold); }
 .kit-subnav-cta { margin-left: auto; color: var(--gold-deep) !important; font-weight: 650; }
-.kit-hero { padding: 56px 0 64px; }
-.kit-hero-sub { padding: 48px 0 52px; }
-.kit-hero-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 40px; align-items: center; }
+.kit-hero { padding: 26px 0 38px; }
+.kit-hero-sub { padding: 22px 0 34px; }
+.kit-hero-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 36px; align-items: start; }
 .kit-hero-copy h1 { font-size: clamp(2.1rem, 3.6vw, 3.2rem); }
 .kit-hero-note { color: #a2b3c3; }
 .kit-window { background: var(--card); color: var(--ink); border: 1px solid rgba(22,29,38,.25); box-shadow: 0 24px 48px rgba(0,0,0,.28); }
 .kit-window-bar { display: flex; align-items: center; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: #efe9da; }
 .kit-dot { width: 10px; height: 10px; border-radius: 50%; background: #c9bfa5; }
 .kit-window-url { margin-left: 10px; font-size: .82rem; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kit-window-body { padding: 22px 24px 18px; }
+.kit-window-body { padding: 18px 22px 14px; }
 .kit-verdict-label { font-size: .72rem; letter-spacing: .16em; color: var(--ink-soft); margin: 0; }
 .kit-verdict { font-size: 2.6rem; font-weight: 750; color: var(--bad); line-height: 1.1; margin: 2px 0 14px; }
 .kit-metrics { display: grid; grid-template-columns: repeat(4,1fr); border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line); }
@@ -566,7 +566,7 @@ textarea { min-height: 88px; resize: vertical; }
 .kit-window-note { font-size: .88rem; color: var(--ink-soft); border-top: 1px solid var(--line); padding-top: 10px; margin: 0; }
 .kit-strip { background: var(--card); border-bottom: 1px solid var(--line); }
 .kit-strip-inner { display: grid; grid-template-columns: repeat(4,1fr); }
-.kit-strip-inner div { padding: 22px 18px 18px 0; }
+.kit-strip-inner div { padding: 16px 18px 14px 0; }
 .kit-strip-inner div + div { border-left: 1px solid var(--line); padding-left: 18px; }
 .kit-strip strong { display: block; font-size: 2.4rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .kit-strip span { color: var(--ink-soft); font-size: .9rem; }
@@ -575,7 +575,7 @@ textarea { min-height: 88px; resize: vertical; }
 .kit-demo-tab { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); background: transparent; cursor: pointer; font-weight: 600; }
 .kit-demo-tab.is-on { background: var(--ink); color: #dde6ee; }
 .kit-demo-pause { margin-left: auto; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
-.kit-demo-pane { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; padding: 28px 0 8px; align-items: start; }
+.kit-demo-pane { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; padding: 20px 0 4px; align-items: start; }
 .kit-demo-copy h3 { font-size: 1.45rem; }
 .kit-demo-chat { background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--gold); padding: 18px 20px; }
 .kit-demo-line { margin: 0 0 12px; }
@@ -591,10 +591,10 @@ textarea { min-height: 88px; resize: vertical; }
 .kit-cat-count { font-size: 2rem; font-weight: 700; line-height: 1; margin: 0 0 6px; font-variant-numeric: tabular-nums; }
 .kit-cat-grid h3 { font-size: 1.05rem; margin-bottom: 4px; }
 .kit-cat-grid p { color: var(--ink-soft); font-size: .94rem; }
-.kit-faq details { border-top: 1px solid var(--line); padding: 14px 0; }
+.kit-faq details { border-top: 1px solid var(--line); padding: 12px 0; }
 .kit-faq summary { cursor: pointer; font-weight: 650; font-size: 1.05rem; }
 .kit-faq p { margin: 10px 0 0; color: var(--ink-soft); }
-.kit-cta { background: var(--ink); color: #dde6ee; padding: 52px 0; }
+.kit-cta { background: var(--ink); color: #dde6ee; padding: 38px 0; }
 .kit-cta-inner { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; justify-content: space-between; }
 .kit-cta h2 { margin-bottom: 6px; }
 .kit-cta p { color: #a2b3c3; margin: 0; }
@@ -685,6 +685,9 @@ body:has(main.kit-lab) .site-footer a { color: var(--lab-steel); }
 .kit-lab .lede { color: var(--lab-body); max-width: 62rem; }
 .kit-lab .help, .kit-lab .kit-hero-note { color: var(--lab-muted); font-family: var(--lab-mono); font-size: 0.82rem; }
 .kit-lab .section { border-top: 1px solid var(--lab-line); }
+.kit-lab .section { padding: 40px 0; }
+body:has(main.kit-lab) .header-inner { min-height: 60px; }
+.kit-lab .kit-subnav { top: 60px; }
 .kit-lab .section + .section { border-top: 1px solid var(--lab-line); }
 
 /* buttons: square, mono, verdict amber */
@@ -712,7 +715,7 @@ body:has(main.kit-lab) .site-footer a { color: var(--lab-steel); }
   display: inline-block; font-family: var(--lab-mono); text-transform: uppercase;
   font-size: clamp(1.7rem, 3vw, 2.3rem); font-weight: 800; letter-spacing: 0.08em;
   color: var(--lab-red); border: 3px solid var(--lab-red); padding: 4px 16px 6px;
-  transform: rotate(-2.5deg); background: rgba(224,120,106,0.06); margin: 12px 0 20px;
+  transform: rotate(-2.5deg); background: rgba(224,120,106,0.06); margin: 8px 0 14px;
 }
 .kit-lab .kit-metrics { border-top: 1px solid var(--lab-line); border-bottom: 1px solid var(--lab-line); }
 .kit-lab .kit-metrics div { border-left: 1px solid var(--lab-line); padding-left: 12px; }
@@ -754,7 +757,7 @@ body:has(main.kit-lab) .site-footer a { color: var(--lab-steel); }
 
 /* category grid = numbered inspection cells */
 .kit-lab .kit-cat-grid { border: 1px solid var(--lab-line); counter-reset: kitcat; }
-.kit-lab .kit-cat-grid article { background: var(--lab-panel-2); border-bottom: 1px solid var(--lab-line); border-right: 1px solid var(--lab-line); padding: 18px; }
+.kit-lab .kit-cat-grid article { background: var(--lab-panel-2); border-bottom: 1px solid var(--lab-line); border-right: 1px solid var(--lab-line); padding: 16px; }
 .kit-lab .kit-cat-grid article::before {
   counter-increment: kitcat; content: "CAT-" counter(kitcat, decimal-leading-zero);
   display: block; font-family: var(--lab-mono); font-size: 0.7rem; letter-spacing: 0.18em; color: var(--lab-muted); margin-bottom: 10px;
@@ -772,7 +775,7 @@ body:has(main.kit-lab) .site-footer a { color: var(--lab-steel); }
 
 /* case / finding rows */
 .kit-lab .kit-case-list { border: 1px solid var(--lab-line); border-bottom: 0; }
-.kit-lab .kit-case { background: var(--lab-panel-2); border-bottom: 1px solid var(--lab-line); padding: 18px 20px 14px; border-left: 3px solid var(--lab-red); }
+.kit-lab .kit-case { background: var(--lab-panel-2); border-bottom: 1px solid var(--lab-line); padding: 16px 20px 12px; border-left: 3px solid var(--lab-red); }
 .kit-lab .kit-case-meta { font-family: var(--lab-mono); font-size: 0.76rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--lab-muted); }
 .kit-lab .kit-case-id { color: var(--lab-steel); }
 .kit-lab .kit-sev { border-radius: 0; font-family: var(--lab-mono); }
@@ -833,6 +836,11 @@ body:has(main.kit-lab) .site-footer a { color: var(--lab-steel); }
   .kit-lab .kit-split, .kit-lab .kit-split-rev { grid-template-columns: 1fr; }
   .kit-lab .kit-photo img, .kit-lab .kit-photo-tall img { max-height: 260px; }
   .kit-lab .kit-window { box-shadow: 8px 8px 0 rgba(224,120,106,0.10); }
+}
+@media (max-width: 900px) {
+  .kit-hero { padding: 20px 0 30px; }
+  .kit-hero-sub { padding: 18px 0 28px; }
+  .kit-lab .section { padding: 32px 0; }
 }
 @media (max-width: 560px) {
   .kit-lab .kit-metrics div { border-left: 0; padding-left: 0; }
