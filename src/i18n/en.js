@@ -422,7 +422,7 @@ export const en = {
   "pilot.wechat": "Scan on WeChat",
   "pilot.wechatAlt": "WeChat QR code",
   "pilot.mailSubject": "Dajiantai pilot application",
-  "pilot.mailBody": "来源：网站\nTier of interest (pack individual/team, pilot basic/standard/institution):\nWhat the agent is for:\nNumber of rows and format:\nDoes it include tool calls:\nWhat you most want checked first:\nPreferred delivery time:\n",
+  "pilot.mailBody": "Source: website\nTier of interest (pack individual/team, pilot basic/standard/institution):\nWhat the agent is for:\nNumber of rows and format:\nDoes it include tool calls:\nWhat you most want checked first:\nPreferred delivery time:\n",
   "price.tpl": "Evaluation pack · Individual",
   "price.tplPrice": "$129",
   "price.tplDetail": "One time. 300 fictional core evaluation cases (support 50, sales 50, finance 200), scoring rules, red-team cases, launch gates, and a report template. See the Eval Kit pages.",

@@ -75,9 +75,16 @@ function render() {
   const t = translate(state.lang);
   applyRouteHead(location.pathname, location.hash);
 
+  const navLink = (page, label) =>
+    h("a", {
+      href: pageHref(state.lang, page),
+      class: route.view === page ? "is-on" : "",
+      "aria-current": route.view === page ? "page" : null,
+      text: label,
+    });
   const nav = h("nav", { id: "site-nav", class: "nav-links" }, [
-    h("a", { href: pageHref(state.lang, "sample"), text: t("nav.sample") }),
-    h("a", { href: pageHref(state.lang, "trial"), text: t("nav.trial") }),
+    navLink("sample", t("nav.sample")),
+    navLink("trial", t("nav.trial")),
     h("a", { href: pageHref(state.lang, "#method"), text: t("nav.method") }),
     h("a", { href: pageHref(state.lang, "#pricing"), text: t("nav.pricing") }),
     h("a", { href: pageHref(state.lang, "#bounds"), text: t("nav.bounds") }),

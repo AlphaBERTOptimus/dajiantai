@@ -478,6 +478,7 @@ export function renderWorkspace(main, ctx, view) {
 
   main.replaceChildren(
     h("div", { class: "wrap work" }, [
+      h("h1", { class: "work-title", text: view === "trial" ? t("nav.trial") : t("nav.sample") }),
       tabs,
       view === "trial" ? form : samplePanel,
       view === "trial" ? revisedForm : null,

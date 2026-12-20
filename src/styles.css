@@ -254,6 +254,7 @@ p { margin: 0 0 0.8em; }
 .site-footer a { color: var(--gold); }
 
 .work { padding: 28px 0 64px; }
+.work-title { font-size: clamp(1.6rem, 3vw, 2.2rem); margin-bottom: 14px; }
 .work-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
 .work-tabs a {
   text-decoration: none;
@@ -812,7 +813,7 @@ body:has(main.kit-lab) .header-inner { min-height: 60px; }
 }
 .kit-lab .check-grid p, .kit-lab .tier p { color: var(--lab-muted); }
 
-/* no orphan empty cell: 11 categories / 5 deliverables stretch to fill the last row */
+/* no orphan empty cell: 21 categories / 5 deliverables stretch to fill the last row */
 @media (min-width: 901px) {
   .kit-lab .kit-cat-grid { grid-template-columns: repeat(6, 1fr); }
   .kit-lab .kit-cat-grid article { grid-column: span 2; }
