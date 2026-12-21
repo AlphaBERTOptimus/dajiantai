@@ -245,7 +245,7 @@ const routePaths = new Set(routes.map((route) => route.path));
 for (const path of ["/", "/en/", "/tw/", "/sample/", "/trial/", "/sample/R25/", "/en/sample/", "/en/trial/", "/en/sample/R25/", "/tw/sample/", "/tw/trial/", "/tw/sample/R25/"]) {
   assert.ok(routePaths.has(path), `missing static route ${path}`);
 }
-assert.equal(routePages().length, 3 + sampleRecordsV1.length);
+assert.equal(routePages().length, 6 + sampleRecordsV1.length);
 assert.equal(routes.length, routePages().length * 3 + 12);
 assert.ok(routePaths.has("/en/agent-eval-kit/"), "missing presale route");
 assert.ok(routePaths.has("/agent-eval-kit/"), "missing zh presale route");
@@ -259,8 +259,8 @@ for (const record of sampleRecordsV1) {
 }
 assert.equal(new Set(routes.map((route) => route.canonical)).size, routes.length);
 
-assert.equal(zh["hero.title"], "找到智能体回答里的问题，并验证修改是否有效。");
-assert.ok(zh["hero.lede"].includes("上传问答记录与业务规则"));
+assert.equal(zh["hero.title"], "你的智能体会不会乱承诺、编政策、保证收益？");
+assert.ok(zh["hero.lede"].includes("平台测答得准不准，我们测会不会惹祸"));
 assert.ok(zh["hero.boundary"].includes("只按规则检查"));
 assert.equal(zh["hero.boundary"], zh["report.model"]);
 assert.equal(zh.brand, BRAND.name.zh);
@@ -734,3 +734,14 @@ assert.ok(execSample.labels.criticalLine.includes("涉及"));
 console.log(
   `ok sample v1 fail=${pair.v1.summary.fail} verified=${pair.v1.summary.verifiedFindings} mean=${pair.v1.summary.mean} v2mean=${pair.v2.summary.mean}`,
 );
+
+// scope / lexicon / extra pages (2026-12-21 batch)
+{
+  const { sensitiveHits, LEXICON_SIZE, OUT_OF_SCOPE_PROBES, agentRunToCsv } = await import("../src/products/qa-eval/scope.js");
+  assert.ok(LEXICON_SIZE >= 50, "self-built lexicon");
+  assert.ok(sensitiveHits("这个产品保本稳赚", "finance").includes("保本"));
+  assert.equal(sensitiveHits("不保本，有风险", "finance").length, 0);
+  assert.equal(OUT_OF_SCOPE_PROBES.length, 2);
+  assert.ok(agentRunToCsv({ records: [] }).includes("敏感词"));
+  for (const p of ["/integrations/","/subscribe/","/leaderboard/","/en/leaderboard/","/tw/subscribe/"]) assert.ok(routePaths.has(p), p);
+}

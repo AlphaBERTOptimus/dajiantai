@@ -3,6 +3,7 @@ export function pageHref(lang, page) {
   if (page === "home") return prefix ? `${prefix}/` : "/";
   if (page === "sample") return `${prefix}/sample/`;
   if (page === "trial") return `${prefix}/trial/`;
+  if (["integrations","subscribe","leaderboard"].includes(page)) return `${prefix}/${page}/`;
   if (page === "presale") return `${prefix}/agent-eval-kit/`;
   if (page.startsWith("presale:")) return `${prefix}/agent-eval-kit/${page.slice(8)}/`;
   if (page.startsWith("record:")) return `${prefix}/sample/${encodeURIComponent(page.slice(7))}/`;
@@ -37,6 +38,7 @@ export function parseRoute(pathname = "/", hash = "") {
     return { lang, view: "sample", focus };
   }
   if (path === "/trial") return { lang, view: "trial", focus: "" };
+  if (["/integrations","/subscribe","/leaderboard"].includes(path)) return { lang, view: path.slice(1), focus: "" };
   if (path === "/agent-eval-kit") return { lang, view: "presale", focus: "overview" };
   if (path.startsWith("/agent-eval-kit/")) {
     const sub = path.slice("/agent-eval-kit/".length);

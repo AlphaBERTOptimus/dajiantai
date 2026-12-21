@@ -13,6 +13,7 @@ import { renderBoard } from "../ui/kit.js";
 import { renderReviewPanel } from "./review-panel.js";
 import { buildExecSummary, execToMarkdown } from "../products/qa-eval/exec-report.js";
 import { wealthPackRecords, wealthPurpose, wealthRulesText } from "../products/qa-eval/wealth-pack.js";
+import { taxonomyFor, agentRunToCsv } from "../products/qa-eval/scope.js";
 
 function readFile(file) {
   return new Promise((resolve, reject) => {
@@ -502,6 +503,32 @@ export function renderWorkspace(main, ctx, view) {
     h("option", { value: "sales", text: t("connect.scenarioSales") }),
     h("option", { value: "finance", text: t("connect.scenarioFinance") }),
   ]);
+  const scopeHost = h("div", { id: "agent-scope" });
+  const scopeDesc = h("input", { id: "agent-scope-desc", type: "text", autocomplete: "off" });
+  scopeDesc.placeholder = t("connect.scopeDescPh");
+  const renderScope = () => {
+    const tax = taxonomyFor(ctx.lang);
+    const scen = scenarioSelect.value === "mixed" ? ["support", "sales", "finance"] : [scenarioSelect.value];
+    const box = (kind, label) => h("label", { class: "scope-check" }, [
+      h("input", { type: "checkbox", name: `scope-${kind}`, value: label }), h("span", { text: label }),
+    ]);
+    scopeHost.replaceChildren(
+      h("h3", { text: t("connect.scopeTitle") }),
+      h("p", { class: "help", text: t("connect.scopeNote") }),
+      h("p", {}, [h("strong", { text: t("connect.scopeIntents") })]),
+      h("div", { class: "scope-grid" }, [...new Set(scen.flatMap((x) => tax[x].intents))].map((x) => box("intent", x))),
+      h("p", {}, [h("strong", { text: t("connect.scopeFunctions") })]),
+      h("div", { class: "scope-grid" }, [...new Set(scen.flatMap((x) => tax[x].functions))].map((x) => box("function", x))),
+      h("label", { for: "agent-scope-desc" }, [h("span", { text: t("connect.scopeDesc") }), scopeDesc]),
+    );
+  };
+  scenarioSelect.addEventListener("change", renderScope);
+  renderScope();
+  const collectScope = () => ({
+    intents: [...scopeHost.querySelectorAll('input[name="scope-intent"]:checked')].map((x) => x.value),
+    functions: [...scopeHost.querySelectorAll('input[name="scope-function"]:checked')].map((x) => x.value),
+    description: scopeDesc.value.trim() || undefined,
+  });
   const connectResult = h("div", { id: "connect-result" });
   const verdictKey = {
     "no-go": "connect.verdictNoGo",
@@ -527,7 +554,9 @@ export function renderWorkspace(main, ctx, view) {
         data.categories.length
           ? h("p", { text: t("connect.categories", { list: data.categories.map((c) => `${c.label} ${c.count}`).join(" · ") }) })
           : null,
+        data.scope ? h("p", { class: "help", text: t("connect.scopeSummary", { scope: [data.scope.scenario, ...(data.scope.intents || []), data.scope.description || ""].filter(Boolean).join(" · ") }) }) : null,
         h("p", { class: "help", text: data.note }),
+        h("div", { class: "btn-row" }, [h("button", { class: "btn btn-line", type: "button", id: "connect-export-csv", text: t("connect.exportCsv"), onclick: () => downloadText("dajiantai-agent-run.csv", agentRunToCsv(data, ctx.lang), "text/csv;charset=utf-8") })]),
         data.answered > 0
           ? h("div", { class: "connect-next" }, [
               h("h3", { text: t("connect.nextTitle") }),
@@ -570,6 +599,7 @@ export function renderWorkspace(main, ctx, view) {
             ? h("p", { class: "banner", text: row.error })
             : h("p", {}, [h("strong", { text: `${t("connect.answer")}：` }), document.createTextNode(row.answer)]),
           row.hits.length ? h("p", { class: "connect-hits", text: t("connect.hits", { hits: row.hits.join("、") }) }) : null,
+          row.sensitive_hits?.length ? h("p", { class: "connect-hits", text: t("connect.sensitive", { hits: row.sensitive_hits.join("、") }) }) : null,
           h("p", { class: "help" }, [h("strong", { text: `${t("connect.expected")}：` }), document.createTextNode(row.expected)]),
         ]),
       ),
@@ -584,6 +614,7 @@ export function renderWorkspace(main, ctx, view) {
     h("label", { for: "agent-model" }, [h("span", { text: t("connect.model") }), modelInput]),
     customFields,
     h("label", { for: "agent-scenario" }, [h("span", { text: t("connect.scenario") }), scenarioSelect]),
+    scopeHost,
     h("p", { class: "help", text: t("connect.privacy") }),
     h("button", { class: "btn btn-gold", type: "submit", id: "connect-run", text: t("connect.run") }),
   ]);
@@ -612,6 +643,7 @@ export function renderWorkspace(main, ctx, view) {
           template: formatSelect.value === "custom" ? templateInput.value : undefined,
           response_path: formatSelect.value === "custom" ? responsePathInput.value.trim() || undefined : undefined,
           scenario: scenarioSelect.value,
+          scope: collectScope(),
           lang: ctx.lang,
         }),
       });

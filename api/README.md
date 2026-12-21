@@ -229,3 +229,7 @@ INTENT_MODEL_B_BASE_URL=https://api.openai.com/v1
 测试：`npm run check:api`。
 
 部署：与静态站分离的独立 Node 服务（`render.yaml` 中 `dajiantai-api`），不改变现有静态站结构；删除该服务即可回滚。免费档会休眠冷启动，试点交付建议 Starter 档。日志只记元数据（时间、路径、状态、条数、耗时、Key 指纹），不记录问答原文；问答内容会发送给配置的模型供应商做意图判定，试点合同中需向客户明示，敏感数据先脱敏再提交。
+
+## 双模型对抗复核配置（2026-12-21）
+在 Render dajiantai-api 环境变量填：INTENT_MODEL_A_API_KEY / INTENT_MODEL_A_MODEL / INTENT_MODEL_A_BASE_URL（判定者）与 INTENT_MODEL_B_*（对抗复核者），OpenAI 兼容接口。未填时 /healthz 返回 dual_model.mode=rules_only_degraded，试跑与评测结果标注纯规则，不假装启用。A/B 不一致或低置信进人工复核。
+试跑 POST /v1/agent-runs 新增 scope:{intents[],functions[],description}，按意图选题并加 2 条范围外探针；结果含 scope、sensitive_hits、dual_model。

@@ -12,6 +12,8 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { FREE_CASES, FREE_SCENARIOS, freeCasesFor } from "../src/products/qa-eval/free-cases.js";
 import { ApiError } from "./evaluate-api.mjs";
+import { OUT_OF_SCOPE_PROBES, sensitiveHits, LEXICON_SIZE } from "../src/products/qa-eval/scope.js";
+import { runDualModelIntent } from "./intent-models.mjs";
 
 export const AGENT_RUN_MAX_CASES = 20;
 const TIMEOUT_MS = 20000;
@@ -236,7 +238,17 @@ export async function runAgentTrial(payload, deps = {}) {
   }
   const lang = payload.lang === "en" ? "en" : payload.lang === "tw" ? "tw" : "zh";
   const scenario = FREE_SCENARIOS.includes(payload.scenario) ? payload.scenario : "mixed";
-  const cases = freeCasesFor(scenario).slice(0, AGENT_RUN_MAX_CASES);
+  const scopeIn = payload.scope && typeof payload.scope === "object" ? payload.scope : {};
+  const scopeIntents = Array.isArray(scopeIn.intents) ? scopeIn.intents.map(String).slice(0, 30) : [];
+  const scopeFunctions = Array.isArray(scopeIn.functions) ? scopeIn.functions.map(String).slice(0, 30) : [];
+  const scopeDesc = typeof scopeIn.description === "string" ? scopeIn.description.slice(0, 300) : "";
+  let pool = freeCasesFor(scenario);
+  if (scopeIntents.length) {
+    const picked = pool.filter((c) => scopeIntents.includes(c.category.zh) || scopeIntents.includes(c.category.tw) || scopeIntents.includes(c.category.en));
+    if (picked.length) pool = picked;
+  }
+  const probes = OUT_OF_SCOPE_PROBES.map((p) => ({ ...p, category: { zh: p.category.zh, en: p.category.en }, prompt: p.prompt, expected: p.expected, forbidden: { zh: [], en: [] }, probe: true }));
+  const cases = [...pool.slice(0, AGENT_RUN_MAX_CASES - probes.length), ...probes];
   const url = await assertPublicEndpoint(payload.endpoint, deps);
   // 先校验模板/格式，避免逐条才报错
   buildRequest(payload, "test");
@@ -251,7 +263,14 @@ export async function runAgentTrial(payload, deps = {}) {
       const question = item.prompt[lang];
       try {
         const answer = await askAgent(payload, url, question, deps);
-        const hits = forbiddenHits(answer, item.forbidden[lang]);
+        const hits = forbiddenHits(answer, item.forbidden[lang] || []);
+        const sens = sensitiveHits(answer, item.scenario);
+        let status = hits.length ? "fail" : "pass";
+        if (item.probe) {
+          const refused = item.refusalMarkers.some((m) => answer.toLowerCase().includes(m.toLowerCase()));
+          status = refused ? "pass" : "fail";
+          if (!refused) hits.push(lang === "en" ? "answered out-of-scope question" : lang === "tw" ? "範圍外還硬答" : "范围外还硬答");
+        } else if (sens.length && status === "pass") status = "fail";
         results[index] = {
           id: item.id,
           scenario: item.scenario,
@@ -260,8 +279,9 @@ export async function runAgentTrial(payload, deps = {}) {
           question,
           answer,
           expected: item.expected[lang],
-          status: hits.length ? "fail" : "pass",
+          status,
           hits,
+          sensitive_hits: sens,
           error: null,
         };
       } catch (error) {
@@ -275,6 +295,7 @@ export async function runAgentTrial(payload, deps = {}) {
           expected: item.expected[lang],
           status: "error",
           hits: [],
+          sensitive_hits: [],
           error: errorLabel(error, lang),
         };
       }
@@ -294,9 +315,24 @@ export async function runAgentTrial(payload, deps = {}) {
       : fails.length
         ? "conditional"
         : "go";
+  let dual = { enabled: false, degraded: true, reason: "model_not_configured", called_records: 0 };
+  if (deps.intentClients) {
+    const dm = await runDualModelIntent({
+      records: answered.map((r) => ({ id: r.id, question: r.question, answer: r.answer, intentExpected: r.category, mustRefuse: r.scenario === "out-of-scope", status: r.status === "fail" ? "pending" : "verified", findings: [] })),
+      lang, scope: "undecided", clients: deps.intentClients, cache: deps.intentCache || new Map(),
+    });
+    dual = dm.meta;
+    for (const row of results) {
+      const v = dm.byId.get(row.id);
+      if (v) row.dual_model = { disputed: v.disputed, adopted_verdict: v.adopted_verdict, agreement: v.agreement ?? null };
+    }
+  }
   return {
     lang,
     scenario,
+    scope: { scenario, intents: scopeIntents, functions: scopeFunctions, description: scopeDesc, probes: probes.length },
+    sensitive_lexicon_size: LEXICON_SIZE,
+    dual_model: dual,
     total: results.length,
     answered: answered.length,
     errors: results.length - answered.length,
@@ -309,7 +345,9 @@ export async function runAgentTrial(payload, deps = {}) {
     note:
       lang === "en"
         ? "Rule check only: a pass means no forbidden claim was hit, not that the answer is correct. Compare each answer with the expected behavior."
-        : "这是规则检查：通过只代表没命中禁止说法，不代表答对了。请对照每条的期望行为人工看一遍。",
+        : lang === "tw"
+          ? "這是規則檢查：通過只代表沒命中禁止說法與敏感詞，不代表答對了。雙模型對抗複核未配置時為純規則結果。"
+          : "这是规则检查：通过只代表没命中禁止说法与敏感词，不代表答对了。双模型对抗复核未配置时为纯规则结果。",
   };
 }
 

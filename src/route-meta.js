@@ -113,9 +113,10 @@ export const PRESALE_SUB_META = {
 };
 
 export function routePages() {
-  return ["home", "sample", "trial", ...sampleRecordsV1.map((record) => `record:${record.id}`)];
+  return ["home", "sample", "trial", "integrations", "subscribe", "leaderboard", ...sampleRecordsV1.map((record) => `record:${record.id}`)];
 }
 
+const EXTRA_META={zh:{integrations:["平台接入指引｜答鉴台","案例 CSV 导出导入百炼、Dify、千帆、腾讯云 ADP、Langfuse 等平台，或连接 API 直接跑测。"],subscribe:["订阅工作台｜答鉴台","订阅预订意向：每月完整 300 条跑测与复测，报告留档。在线收款尚未开通，预订不收费。"],leaderboard:["智能体上线前验收榜单｜答鉴台","只收授权实测，同一套 300 条案例与评分口径；页面样本为虚构演示，非真实排名。"]},tw:{integrations:["平台接入指引｜答鑑台","案例 CSV 匯出匯入百煉、Dify 等平台，或連結 API 直接跑測。"],subscribe:["訂閱工作台｜答鑑台","訂閱預訂意向，在線收款尚未開通，預訂不收費。"],leaderboard:["智能體上線前驗收榜單｜答鑑台","只收授權實測；頁面樣本為虛構演示，非真實排名。"]},en:{integrations:["Platform integration guide | Dajiantai","Export cases as CSV into Bailian, Dify, Qianfan, Tencent ADP or Langfuse, or connect your agent API."],subscribe:["Subscription workspace | Dajiantai","Reserve a monthly full 300-case run plus retest. Online payment not live yet; reserving is free."],leaderboard:["Pre-launch acceptance leaderboard | Dajiantai","Authorized tests only, same 300 cases and scoring; samples shown are fictional, not a real ranking."]}};
 export function routeMeta(lang, page) {
   const text = copy[lang] || copy.zh;
   const path = pageHref(lang, page);
@@ -127,7 +128,7 @@ export function routeMeta(lang, page) {
   } else if (page === "trial") {
     title = text.trialTitle;
     description = text.trialDescription;
-  } else if (page === "presale") {
+  } else if (EXTRA_META[lang]?.[page]) { [title, description] = EXTRA_META[lang][page]; } else if (page === "presale") {
     title = PRESALE_META[lang].title;
     description = PRESALE_META[lang].description;
   } else if (page.startsWith("presale:")) {
@@ -190,6 +191,7 @@ export function metaForLocation(pathname, hash = "") {
   let page = "home";
   if (route.view === "presale") page = route.focus && route.focus !== "overview" ? `presale:${route.focus}` : "presale";
   else if (route.view === "trial") page = "trial";
+  else if (["integrations","subscribe","leaderboard"].includes(route.view)) page = route.view;
   else if (route.view === "sample") page = route.focus ? `record:${route.focus}` : "sample";
   return routeMeta(route.lang, page);
 }

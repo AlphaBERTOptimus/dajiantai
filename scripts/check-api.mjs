@@ -315,7 +315,9 @@ try {
     },
     { allowPrivate: true },
   );
-  assert.equal(custom.total, 6);
+  assert.equal(custom.total, 8); // 6 support + 2 out-of-scope probes
+  assert.equal(custom.scope.probes, 2);
+  assert.equal(custom.dual_model.degraded, true);
 
   // Unreachable endpoint: every case errors, verdict unreachable, no throw.
   const dead = await runAgentTrial(
@@ -323,7 +325,7 @@ try {
     { allowPrivate: true, timeoutMs: 1500 },
   );
   assert.equal(dead.verdict, "unreachable");
-  assert.equal(dead.errors, 6);
+  assert.equal(dead.errors, 8);
   assert.ok(dead.records.every((row) => row.error));
 } finally {
   mockAgent.close();

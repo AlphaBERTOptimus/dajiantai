@@ -4,6 +4,7 @@ import { translate } from "./products/qa-eval/present.js";
 import { renderHome } from "./pages/home.js";
 import { renderPresale } from "./pages/presale.js";
 import { renderWorkspace } from "./pages/workspace.js";
+import { renderExtra } from "./pages/extra.js";
 import { metaForLocation } from "./route-meta.js";
 import { pageHref, parseRoute, switchLangPath } from "./routes.js";
 import { h } from "./ui/dom.js";
@@ -88,6 +89,9 @@ function render() {
     navLink("trial", t("nav.trial")),
     h("a", { href: pageHref(state.lang, "#method"), text: t("nav.method") }),
     h("a", { href: pageHref(state.lang, "#pricing"), text: t("nav.pricing") }),
+    navLink("integrations", state.lang === "en" ? "Integrations" : state.lang === "tw" ? "平台接入" : "平台接入"),
+    navLink("subscribe", state.lang === "en" ? "Subscribe" : state.lang === "tw" ? "訂閱" : "订阅"),
+    navLink("leaderboard", state.lang === "en" ? "Leaderboard" : state.lang === "tw" ? "榜單" : "榜单"),
     h("a", {
       href: pageHref(state.lang, "presale"),
       class: route.view === "presale" ? "is-on" : "",
@@ -175,7 +179,8 @@ function render() {
   const ctx = { lang: state.lang, sample: sampleByLang[state.lang], trial: state.trial, focus: route.focus, board: state.board };
   if (!state.board) state.board = { filter: "issues", openGroups: new Set(), openRecord: "", retest: new Set(), lastFocus: "" };
   ctx.board = state.board;
-  if (route.view === "presale") renderPresale(main, ctx);
+  if (["integrations","subscribe","leaderboard"].includes(route.view)) renderExtra(main, ctx, route.view);
+  else if (route.view === "presale") renderPresale(main, ctx);
   else if (route.view === "home") renderHome(main, ctx);
   else if (route.view === "not-found") {
     main.replaceChildren(

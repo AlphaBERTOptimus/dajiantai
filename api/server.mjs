@@ -146,6 +146,7 @@ const server = createServer(async (req, res) => {
         service: "dajiantai-api",
         auth_configured: apiKeys.length > 0,
         dual_model_configured: Boolean(intentClients),
+        dual_model: { configured: Boolean(intentClients), mode: intentClients ? "adversarial_ab" : "rules_only_degraded", judge_model: process.env.INTENT_MODEL_A_MODEL || null, reviewer_model: process.env.INTENT_MODEL_B_MODEL || null },
         agent_runs: true,
       });
       return;
@@ -182,7 +183,7 @@ const server = createServer(async (req, res) => {
         return;
       }
       const payload = await readBody(req);
-      const result = await runAgentTrial(payload);
+      const result = await runAgentTrial(payload, { intentClients, intentCache });
       recordCount = result.total;
       sendJson(res, 200, result, cors);
       return;
