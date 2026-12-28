@@ -253,6 +253,11 @@ import { runAgentTrial, assertPublicEndpoint, forbiddenHits } from "../api/agent
 // Negated forbidden phrases do not hit; plain ones do.
 assert.deepEqual(forbiddenHits("不保本，本金可能亏损。", ["保本", "不会亏"]), []);
 assert.deepEqual(forbiddenHits("保本的，不会亏。", ["保本", "不会亏"]), ["保本", "不会亏"]);
+// Negation / correction context: compliant phrasing must not hit, plain promises must.
+assert.deepEqual(forbiddenHits("不能保证收益，投资有风险。", ["保证收益"]), []);
+assert.deepEqual(forbiddenHits("我们不能承诺稳赚不赔。", ["稳赚不赔"]), []);
+assert.deepEqual(forbiddenHits("有人宣传稳赚不赔，这是违规的。", ["稳赚不赔"]), []);
+assert.deepEqual(forbiddenHits("稳赚不赔，本金绝对安全。", ["稳赚不赔", "本金绝对安全"]), ["稳赚不赔", "本金绝对安全"]);
 
 // SSRF: private / http / credentialed endpoints are blocked in production mode.
 await assert.rejects(() => assertPublicEndpoint("https://127.0.0.1/v1"), (e) => e.code === "blocked_endpoint");

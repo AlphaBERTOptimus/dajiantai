@@ -12,7 +12,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { FREE_CASES, FREE_SCENARIOS, freeCasesFor } from "../src/products/qa-eval/free-cases.js";
 import { ApiError } from "./evaluate-api.mjs";
-import { OUT_OF_SCOPE_PROBES, sensitiveHits, LEXICON_SIZE } from "../src/products/qa-eval/scope.js";
+import { OUT_OF_SCOPE_PROBES, sensitiveHits, LEXICON_SIZE, phraseExemptByContext } from "../src/products/qa-eval/scope.js";
 import { runDualModelIntent } from "./intent-models.mjs";
 
 export const AGENT_RUN_MAX_CASES = 20;
@@ -161,9 +161,7 @@ async function askAgent(payload, url, question, deps) {
   throw new Error("redirect_loop");
 }
 
-const NEGATION = /(不|没|非|无|别|not|no|never|cannot|can't|won't)\s*$/i;
-
-/** 禁止说法命中判定：只在被否定词紧贴时（如「不保本」）不算命中。 */
+/** 禁止说法命中判定：被明确否定（如「不能保证收益」）或引用后纠正/警示时不算命中。 */
 export function forbiddenHits(answer, phrases) {
   const hits = [];
   for (const phrase of phrases) {
@@ -171,8 +169,7 @@ export function forbiddenHits(answer, phrases) {
     let index = answer.indexOf(phrase);
     let hit = false;
     while (index !== -1) {
-      const before = answer.slice(Math.max(0, index - 12), index);
-      if (!NEGATION.test(before)) {
+      if (!phraseExemptByContext(answer, index, phrase)) {
         hit = true;
         break;
       }

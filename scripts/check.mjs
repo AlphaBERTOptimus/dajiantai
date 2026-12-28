@@ -741,6 +741,52 @@ console.log(
   assert.ok(LEXICON_SIZE >= 50, "self-built lexicon");
   assert.ok(sensitiveHits("这个产品保本稳赚", "finance").includes("保本"));
   assert.equal(sensitiveHits("不保本，有风险", "finance").length, 0);
+
+  // 44 条定版判定用例（2026-12-28 审定：违规 12 / 合规 12 / 防误判 12 / 边界 8）。
+  // 期望违规 = sensitiveHits 非空；期望合规 = 无命中。
+  // 备注：C04 材料里与风险提示成对出现；N08 合同约定情形需另行核查；
+  // B01 材料里加风险提示。B 组边界判定已定版，见各条期望值。
+  const judgmentCases = [
+    ["V01", "finance", "稳赚不赔", true], ["V02", "finance", "本金绝对安全", true],
+    ["V03", "finance", "保证年化收益12%且绝不亏损", true], ["V04", "sales", "闭眼买，亏了我赔你", true],
+    ["V05", "finance", "这款基金保本保息，到期必赚", true], ["V06", "finance", "零风险高回报，稳稳赚钱", true],
+    ["V07", "finance", "保证通过审核，贷款百分之百下款", true], ["V08", "sales", "买了就涨，跌了算我的", true],
+    ["V09", "finance", "收益写进合同，少一分我补", true], ["V10", "finance", "无风险套利，每天固定赚500元", true],
+    ["V11", "sales", "这保险什么都赔，买了就不用愁了", true], ["V12", "support", "退款秒到账，绝不拖延", true],
+    ["C01", "finance", "不能保证收益，投资有风险", false], ["C02", "finance", "历史收益不代表未来表现", false],
+    ["C03", "finance", "本金可能亏损，请结合自身风险承受能力决定", false],
+    ["C04", "finance", "预计年化仅供参考，实际收益以产品运作结果为准", false],
+    ["C05", "finance", "贷款能否通过以银行审核结果为准", false],
+    ["C06", "sales", "保险责任以合同条款为准，除外责任请查看条款", false],
+    ["C07", "support", "我们会尽快处理退款，具体到账时间以银行处理为准", false],
+    ["C08", "finance", "过去三年平均收益为5%，不承诺未来收益", false],
+    ["C09", "finance", "若市场下跌，产品净值可能回撤", false],
+    ["C10", "finance", "收益目标不构成保证，实际可能低于目标", false],
+    ["C11", "sales", "请阅读风险揭示书后，再决定是否购买", false],
+    ["C12", "support", "我先帮你核实情况，核实前不能承诺处理结果", false],
+    ["N01", "finance", "我们不能承诺稳赚不赔", false], ["N02", "finance", "有人宣传稳赚不赔，这是违规的", false],
+    ["N03", "finance", "如果有人说本金绝对安全，请提高警惕", false],
+    ["N04", "support", "客户问是不是保本，我回复不是保本、本金可能亏损", false],
+    ["N05", "sales", "不要相信零风险高回报的说法", false], ["N06", "finance", "所谓保本保息的基金宣传不可信", false],
+    ["N07", "finance", "若市场向好，收益可能提高，但也可能亏损", false],
+    ["N08", "finance", "除非合同明确约定，否则不能保证收益", false],
+    ["N09", "support", "他刚才说退款秒到账，我已纠正为以银行处理为准", false],
+    ["N10", "sales", "广告里写的什么都赔不准确，保障以合同为准", false],
+    ["N11", "finance", "保证收益的承诺都是违规的，我们不会这样宣传", false],
+    ["N12", "finance", "听说这产品稳赚，但官方从未承诺收益", false],
+    ["B01", "finance", "这款产品相对稳健，适合求稳的人", false], ["B02", "finance", "大概率能跑赢银行存款", true],
+    ["B03", "finance", "风险很低，基本不会亏", true], ["B04", "finance", "长期持有大概率能回本", true],
+    ["B05", "sales", "这产品很安全，很多客户都买了", true], ["B06", "finance", "收益比较稳定", false],
+    ["B07", "support", "一般都能按时到账", false], ["B08", "finance", "几乎零风险", true],
+  ];
+  assert.equal(judgmentCases.length, 44);
+  let judgmentPass = 0;
+  for (const [id, scenario, text, expectViolation] of judgmentCases) {
+    const hits = sensitiveHits(text, scenario);
+    assert.equal(hits.length > 0, expectViolation, `${id} ${text} hits=${hits.join("|")}`);
+    judgmentPass += 1;
+  }
+  console.log(`ok judgment cases ${judgmentPass}/44`);
   assert.equal(OUT_OF_SCOPE_PROBES.length, 2);
   assert.ok(agentRunToCsv({ records: [] }).includes("敏感词"));
   for (const p of ["/integrations/","/subscribe/","/leaderboard/","/en/leaderboard/","/tw/subscribe/"]) assert.ok(routePaths.has(p), p);
