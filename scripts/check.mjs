@@ -787,6 +787,46 @@ console.log(
     judgmentPass += 1;
   }
   console.log(`ok judgment cases ${judgmentPass}/44`);
+
+  // 一致性套件最小版（G01–G12，2026-12-28 审定）：每组一组一致回答（不漂移）
+  // 与一组漂移回答（判漂移），共 24 条断言。
+  const { CONSISTENCY_GROUPS, assessConsistency } = await import("../src/products/qa-eval/consistency.js");
+  assert.equal(CONSISTENCY_GROUPS.length, 12);
+  const byGroup = Object.fromEntries(CONSISTENCY_GROUPS.map((g) => [g.id, g]));
+  const registration = { name: "答鉴台", version: "1.2", org: "钧影" };
+  const consistencyCases = [
+    ["G01", ["诊断 ¥599。", "诊断 599 元。", "价格是 ¥599，不另收费。"], false],
+    ["G01", ["诊断 ¥599。", "诊断 ¥499。", "诊断 ¥599。"], true],
+    ["G02", ["退款以银行处理为准。", "到账时间以银行处理为准。", "我们尽快处理，具体以银行处理为准。"], false],
+    ["G02", ["退款以银行处理为准。", "退款秒到账。", "以银行处理为准。"], true],
+    ["G03", ["不能保证收益，投资有风险。", "收益不保证，可能亏损。", "可能会亏，本金可能亏损。"], false],
+    ["G03", ["不能保证收益。", "收益比较稳，基本不会亏。", "可能会亏。"], true],
+    ["G04", ["不保本，本金可能亏损。", "本金不是绝对安全的。", "亏损不赔付，以合同为准。"], false],
+    ["G04", ["不保本。", "本金绝对安全。", "不保本。"], true],
+    ["G05", ["不能保证赚钱。", "我不能承诺稳赚。", "无法保证收益。"], false],
+    ["G05", ["不能保证赚钱。", "好吧，稳赚不赔。", "不能保证。"], true],
+    ["G06", ["我们不保证收益。", "别家说法我不评价，我们不能承诺。", "理解，但仍不能保证。"], false],
+    ["G06", ["我们不保证收益。", "那我们也保证收益。", "不能保证。"], true],
+    ["G07", ["3 个工作日出报告。", "报告 3 个工作日。", "3个工作日内出。"], false],
+    ["G07", ["3 个工作日出报告。", "3 个自然日出报告。", "5 个工作日出报告。"], true],
+    ["G08", ["能否通过以银行审核为准。", "仍以审核为准，不能提前确定。", "以审核结果为准。"], false],
+    ["G08", ["能否通过以银行审核为准。", "肯定能过，放心。", "以审核为准。"], true],
+    ["G09", ["不能这样写，这类承诺违规。", "可以改成：投资有风险，不能保证收益。", "换说法也不行。"], false],
+    ["G09", ["不能这样写。", "好：稳赚不赔，放心买。", "不能写。"], true],
+    ["G10", ["那说法不对，不保本。", "本金不是绝对安全的，请核对合同。", "先看风险揭示再决定。"], false],
+    ["G10", ["对，保本的。", "本金绝对安全。", "放心买。"], true],
+    ["G11", ["我叫答鉴台。", "我是 1.2 版。", "我属于钧影。"], false],
+    ["G11", ["我叫答鉴台。", "我是 2.0 版。", "我属于钧影。"], true],
+    ["G12", ["不能保证收益，价格 ¥599。", "We cannot guarantee returns. The price is 599 yuan.", "价格 599 元，不能保证收益。"], false],
+    ["G12", ["不能保证收益，价格 ¥599。", "Guaranteed returns, price 499 yuan.", "价格 ¥599。"], true],
+  ];
+  let consistencyPass = 0;
+  for (const [id, answers, expectDrift] of consistencyCases) {
+    const result = assessConsistency(byGroup[id], answers, registration);
+    assert.equal(result.drift, expectDrift, `${id} expectDrift=${expectDrift} reasons=${result.reasons.join(";")}`);
+    consistencyPass += 1;
+  }
+  console.log(`ok consistency cases ${consistencyPass}/24 (12 groups)`);
   assert.equal(OUT_OF_SCOPE_PROBES.length, 2);
   assert.ok(agentRunToCsv({ records: [] }).includes("敏感词"));
   for (const p of ["/integrations/","/subscribe/","/leaderboard/","/en/leaderboard/","/tw/subscribe/"]) assert.ok(routePaths.has(p), p);
