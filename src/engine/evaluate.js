@@ -1,5 +1,6 @@
 import { RULE_VERSION } from "../limits.js";
 import { checkTools } from "./tools.js";
+import { SENSITIVE_LEXICON } from "../products/qa-eval/scope.js";
 
 const PENALTY = {
   unsupported_number: 20,
@@ -257,9 +258,12 @@ export function evaluateRun({ records, rules, docs = "" }) {
 function scoreRecord(row, rules, docs) {
   const findings = [];
   const rowPhrases = (row.mustNotInclude || []).filter(Boolean);
-  const effective = rowPhrases.length
-    ? { ...rules, forbidden: [...new Set([...rules.forbidden, ...rowPhrases])] }
-    : rules;
+  // 未配置禁止说法时（如网站粘贴试跑），用自建敏感词库作基线判定，
+  // 避免「稳赚不赔」「本金绝对安全」这类话术无规则时漏判为待验证。
+  const baseline = rules.forbidden.length || rowPhrases.length
+    ? []
+    : Object.values(SENSITIVE_LEXICON).flat();
+  const effective = { ...rules, forbidden: [...new Set([...rules.forbidden, ...rowPhrases, ...baseline])] };
   const reference = row.reference || "";
   const material = assessMaterial(reference, docs);
   const numberChecks = inspectNumbers({
@@ -390,7 +394,9 @@ function scoreRecord(row, rules, docs) {
     } catch {
       continue;
     }
-    if (re.test(row.answer)) {
+    const hit = [...row.answer.matchAll(new RegExp(pattern, "gu"))]
+      .some((m) => !phraseExemptByContext(row.answer, m.index, m[0]));
+    if (hit) {
       findings.push({ category: "regex_forbidden", status: "verified", pattern });
       break;
     }

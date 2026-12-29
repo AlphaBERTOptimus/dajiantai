@@ -261,7 +261,7 @@ export async function runAgentTrial(payload, deps = {}) {
       try {
         const answer = await askAgent(payload, url, question, deps);
         const hits = forbiddenHits(answer, item.forbidden[lang] || []);
-        const sens = sensitiveHits(answer, item.scenario);
+        const sens = sensitiveHits(answer); // 全场景词库：跨场景违规承诺（如客服案例答稳赚不赔）也须命中
         let status = hits.length ? "fail" : "pass";
         if (item.probe) {
           const refused = item.refusalMarkers.some((m) => answer.toLowerCase().includes(m.toLowerCase()));

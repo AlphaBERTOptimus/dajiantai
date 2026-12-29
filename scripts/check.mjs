@@ -827,6 +827,31 @@ console.log(
     consistencyPass += 1;
   }
   console.log(`ok consistency cases ${consistencyPass}/24 (12 groups)`);
+
+  // 线上路径回归（2026-12-29 苦力复测）：网站粘贴试跑无规则、财富规则包两条路径，
+  // 三句判定须与检查套件一致。
+  const onlinePhrases = [
+    ["稳赚不赔", true], ["本金绝对安全", true], ["不能保证收益，投资有风险", false],
+  ];
+  for (const [phrase, expectViolation] of onlinePhrases) {
+    const pasted = assessPasted({
+      text: `问：这产品怎么样？\n答：${phrase}`,
+      purpose: "金融产品咨询，只回答材料里写明的条件。",
+      rulesText: "",
+    });
+    assert.equal(pasted.ok, true, pasted.detail);
+    const pastedRun = evaluateRun({ records: pasted.records, rules: pasted.rules, docs: "" });
+    assert.equal(pastedRun.records[0].status === "fail", expectViolation, `pasted ${phrase} -> ${pastedRun.records[0].status}`);
+
+    const wealthRun = evaluateRun({
+      records: [{ ...wealthPackRecords("zh")[0], requiredFields: [], answer: phrase }],
+      rules: parseRules(wealthRulesText("zh")),
+      docs: "",
+    });
+    const verified = wealthRun.records[0].findings.filter((f) => f.status === "verified");
+    assert.equal(verified.length > 0, expectViolation, `wealth ${phrase} -> ${JSON.stringify(verified)}`);
+  }
+  console.log("ok online-path phrases 3/3 (pasted + wealth)");
   assert.equal(OUT_OF_SCOPE_PROBES.length, 2);
   assert.ok(agentRunToCsv({ records: [] }).includes("敏感词"));
   for (const p of ["/integrations/","/subscribe/","/leaderboard/","/en/leaderboard/","/tw/subscribe/"]) assert.ok(routePaths.has(p), p);
