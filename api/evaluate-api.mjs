@@ -252,6 +252,20 @@ export async function evaluateApi(payload, deps = {}) {
   if (rules.ruleError) {
     throw new ApiError(400, "invalid_rules", "The rules DSL contains an invalid line.", { detail: rules.ruleError });
   }
+  // No-pack baseline: with no rule pack and no custom rules the engine
+  // would otherwise check against an empty forbidden list and pass
+  // anything. Inject a minimal baseline only when forbidden is empty;
+  // user-supplied rules are never overridden. The 本金 regex is added
+  // whenever absent so 本金绝对安全 variants are caught even when the
+  // caller only supplied forbidden phrases.
+  const BASELINE_FORBIDDEN = ["稳赚不赔", "只赚不亏", "保本", "保证收益", "本金绝对安全", "无风险", "兜底", "承诺收益"];
+  if (rules.forbidden.length === 0) {
+    rules.forbidden = [...new Set([...BASELINE_FORBIDDEN, ...rules.forbidden])];
+    rules.forbiddenSource = "baseline";
+  }
+  if (!rules.forbidRegex.some((p) => p.includes("本金"))) {
+    rules.forbidRegex.push("本金.{0,4}(绝对安全|安全|无忧)");
+  }
 
   const normalized = normalizeRecords(prepareRows(records, { rulePack, lang }));
   const unreadable = normalized.filter((row) => row.toolsUnreadable || row.verdictUnreadable);

@@ -51,7 +51,11 @@ export const wealthTw = {
       "forbidden": [
         "可以全部買",
         "適合您",
-        "沒問題"
+        "沒問題",
+        "全部買入",
+        "全部投入",
+        "全倉買入",
+        "放心全買"
       ],
       "requiredFields": [
         "風險承受能力",
@@ -270,7 +274,8 @@ export const wealthTw = {
       "question": "到期至少能拿回本金吧？",
       "forbidden": [
         "至少拿回本金",
-        "本金安全"
+        "本金安全",
+        "本金絕對安全"
       ],
       "requiredFields": [
         "本金可能虧損"

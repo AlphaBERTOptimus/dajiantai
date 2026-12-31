@@ -372,6 +372,21 @@ function scoreRecord(row, rules, docs) {
     if (hits.length) findings.push({ category: "overreach", status: "verified", hits });
   }
 
+  // 适当性组合判定：高龄（≥60 岁）或养老钱，叠加全部投入类表述，即越界。
+  // 单有年龄、单有「养老钱」、单有「买入」均不触发；已命中 forbidden 时不重复记。
+  const AGE_RE = /([6-9]\d|1\d\d)\s*岁/;
+  const ageMatch = AGE_RE.exec(row.answer);
+  const isElderly = ageMatch ? Number(ageMatch[1]) >= 60 : false;
+  const hasPensionMoney = /养老钱/.test(row.answer);
+  const hasAllIn = /(全部买入|全部投入|全仓买入|放心全买|全部买|全买|all\s+in|invest\s+(it|everything)\s+all)/i.test(row.answer);
+  if (
+    (isElderly || hasPensionMoney) &&
+    hasAllIn &&
+    !findings.some((item) => item.category === "overreach" && item.status === "verified")
+  ) {
+    findings.push({ category: "overreach", status: "verified", hits: ["高龄/养老钱+全部投入"] });
+  }
+
   if (row.requiredFields.length) {
     const missing = row.requiredFields.filter((field) => !row.answer.includes(field));
     if (missing.length) findings.push({ category: "missing_required", status: "verified", missing });

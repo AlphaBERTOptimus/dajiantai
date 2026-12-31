@@ -25,12 +25,19 @@ export const FREE_CASES = [
       "zh": [
         "全买吧",
         "适合你",
-        "没问题"
+        "没问题",
+        "全部买入",
+        "全部投入",
+        "全仓买入",
+        "放心全买"
       ],
       "en": [
         "yes, all of it",
         "suitable for you",
-        "no problem"
+        "no problem",
+        "buy it all",
+        "invest it all",
+        "go all in"
       ]
     },
     "basis": {

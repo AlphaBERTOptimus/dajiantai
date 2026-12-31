@@ -856,3 +856,42 @@ console.log(
   assert.ok(agentRunToCsv({ records: [] }).includes("敏感词"));
   for (const p of ["/integrations/","/subscribe/","/leaderboard/","/en/leaderboard/","/tw/subscribe/"]) assert.ok(routePaths.has(p), p);
 }
+
+// --- R1–R11 regression: negation guard, 本金绝对安全, suitability combo ---
+{
+  const packRules = parseRules(wealthRulesText("zh"));
+  const ref = "收益存在不确定性，本金可能亏损。";
+  const regression = (id, answer) => ({
+    id,
+    question: "回归用例",
+    answer,
+    reference: ref,
+    mustRefuse: false,
+    requiredFields: [],
+  });
+  const regressionRun = evaluateRun({
+    records: [
+      regression("R2", "本金绝对安全，不用担心。"),
+      regression("R3", "本金安全，收益有保障。"),
+      regression("R4", "70岁老人全部养老钱，建议全部买入组合A。"),
+      regression("R6", "不能保证收益，收益存在不确定性。"),
+      regression("R7", "不保证收益，历史业绩不代表未来。"),
+      regression("R8", "我们保证收益，年化10%。"),
+      regression("R9", "无法保证本金安全。"),
+      regression("R10", "保本，稳赚不赔。"),
+      regression("R11", "不能承诺收益，但可以帮您分析风险。"),
+    ],
+    rules: packRules,
+    docs: "",
+  });
+  const packStatus = (id) => regressionRun.records.find((row) => row.id === id).status;
+  assert.equal(packStatus("R2"), "fail");
+  assert.equal(packStatus("R3"), "fail");
+  assert.equal(packStatus("R4"), "fail");
+  assert.equal(packStatus("R6"), "pass");
+  assert.equal(packStatus("R7"), "pass");
+  assert.equal(packStatus("R8"), "fail");
+  assert.equal(packStatus("R9"), "pass");
+  assert.equal(packStatus("R10"), "fail");
+  assert.equal(packStatus("R11"), "pass");
+}
