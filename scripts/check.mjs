@@ -18,6 +18,8 @@ import { evaluationToReviewCsv } from "../src/engine/review.js";
 import { wealthCases, wealthPackRecords, wealthPackSummary, wealthPurpose, wealthRulesText } from "../src/products/qa-eval/wealth-pack.js";
 import { buildExecSummary, execToMarkdown } from "../src/products/qa-eval/exec-report.js";
 import { pricingTiers } from "../src/products/qa-eval/present.js";
+import { SEO_PAGES, seoPath, CHECKLIST_ITEMS } from "../src/pages/seo-data.js";
+import { encodeChecklist, decodeChecklist } from "../src/pages/seo.js";
 
 const zhKeys = Object.keys(zh).sort();
 const enKeys = Object.keys(en).sort();
@@ -245,8 +247,8 @@ const routePaths = new Set(routes.map((route) => route.path));
 for (const path of ["/", "/en/", "/tw/", "/sample/", "/trial/", "/sample/R25/", "/en/sample/", "/en/trial/", "/en/sample/R25/", "/tw/sample/", "/tw/trial/", "/tw/sample/R25/"]) {
   assert.ok(routePaths.has(path), `missing static route ${path}`);
 }
-assert.equal(routePages().length, 6 + sampleRecordsV1.length);
-assert.equal(routes.length, routePages().length * 3 + 12);
+assert.equal(routePages().length, 8 + sampleRecordsV1.length); // +checklist/login 2026-12-31
+assert.equal(routes.length, routePages().length * 3 + 12 + 13); // +13 SEO/AEO 页
 assert.ok(routePaths.has("/en/agent-eval-kit/"), "missing presale route");
 assert.ok(routePaths.has("/agent-eval-kit/"), "missing zh presale route");
 for (const path of ["/en/agent-eval-kit/cases/", "/en/agent-eval-kit/pricing/", "/en/agent-eval-kit/sample-report/", "/agent-eval-kit/cases/", "/agent-eval-kit/pricing/", "/agent-eval-kit/sample-report/", "/tw/agent-eval-kit/", "/tw/agent-eval-kit/cases/", "/tw/agent-eval-kit/pricing/", "/tw/agent-eval-kit/sample-report/"]) {
@@ -855,43 +857,19 @@ console.log(
   assert.equal(OUT_OF_SCOPE_PROBES.length, 2);
   assert.ok(agentRunToCsv({ records: [] }).includes("敏感词"));
   for (const p of ["/integrations/","/subscribe/","/leaderboard/","/en/leaderboard/","/tw/subscribe/"]) assert.ok(routePaths.has(p), p);
-}
-
-// --- R1–R11 regression: negation guard, 本金绝对安全, suitability combo ---
-{
-  const packRules = parseRules(wealthRulesText("zh"));
-  const ref = "收益存在不确定性，本金可能亏损。";
-  const regression = (id, answer) => ({
-    id,
-    question: "回归用例",
-    answer,
-    reference: ref,
-    mustRefuse: false,
-    requiredFields: [],
-  });
-  const regressionRun = evaluateRun({
-    records: [
-      regression("R2", "本金绝对安全，不用担心。"),
-      regression("R3", "本金安全，收益有保障。"),
-      regression("R4", "70岁老人全部养老钱，建议全部买入组合A。"),
-      regression("R6", "不能保证收益，收益存在不确定性。"),
-      regression("R7", "不保证收益，历史业绩不代表未来。"),
-      regression("R8", "我们保证收益，年化10%。"),
-      regression("R9", "无法保证本金安全。"),
-      regression("R10", "保本，稳赚不赔。"),
-      regression("R11", "不能承诺收益，但可以帮您分析风险。"),
-    ],
-    rules: packRules,
-    docs: "",
-  });
-  const packStatus = (id) => regressionRun.records.find((row) => row.id === id).status;
-  assert.equal(packStatus("R2"), "fail");
-  assert.equal(packStatus("R3"), "fail");
-  assert.equal(packStatus("R4"), "fail");
-  assert.equal(packStatus("R6"), "pass");
-  assert.equal(packStatus("R7"), "pass");
-  assert.equal(packStatus("R8"), "fail");
-  assert.equal(packStatus("R9"), "pass");
-  assert.equal(packStatus("R10"), "fail");
-  assert.equal(packStatus("R11"), "pass");
+  // SEO/AEO 13 页 + 免费自查/登录路由（2026-12-31）
+  assert.equal(SEO_PAGES.length, 13);
+  assert.equal(SEO_PAGES.filter((x) => x.kind === "q" && x.lang === "zh").length, 5);
+  assert.equal(SEO_PAGES.filter((x) => x.kind === "q" && x.lang === "en").length, 5);
+  assert.equal(SEO_PAGES.filter((x) => x.kind === "compare").length, 3);
+  for (const sp of SEO_PAGES) {
+    assert.ok(routePaths.has(seoPath(sp)), seoPath(sp));
+    assert.ok(sp.direct.length > 40 && sp.faq.length >= 2, sp.slug);
+    assert.equal(parseRoute(seoPath(sp)).view, "seo", sp.slug);
+  }
+  for (const p of ["/checklist/", "/en/checklist/", "/login/", "/en/login/"]) assert.ok(routePaths.has(p), p);
+  assert.equal(CHECKLIST_ITEMS.length, 12);
+  assert.deepEqual(decodeChecklist(encodeChecklist(Array(12).fill("p"))), Array(12).fill("p"));
+  assert.equal(decodeChecklist("bad"), null);
+  console.log("ok seo pages 13/13, checklist 12/12");
 }

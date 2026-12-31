@@ -5,6 +5,7 @@ import { renderHome } from "./pages/home.js";
 import { renderPresale } from "./pages/presale.js";
 import { renderWorkspace } from "./pages/workspace.js";
 import { renderExtra } from "./pages/extra.js";
+import { renderSeo, renderChecklist, renderLogin } from "./pages/seo.js";
 import { metaForLocation } from "./route-meta.js";
 import { pageHref, parseRoute, switchLangPath } from "./routes.js";
 import { h } from "./ui/dom.js";
@@ -92,6 +93,8 @@ function render() {
     navLink("integrations", state.lang === "en" ? "Integrations" : state.lang === "tw" ? "平台接入" : "平台接入"),
     navLink("subscribe", state.lang === "en" ? "Subscribe" : state.lang === "tw" ? "訂閱" : "订阅"),
     navLink("leaderboard", state.lang === "en" ? "Leaderboard" : state.lang === "tw" ? "榜單" : "榜单"),
+    navLink("checklist", state.lang === "en" ? "Checklist" : "免费自查"),
+    navLink("login", state.lang === "en" ? "Sign in" : "登录"),
     h("a", {
       href: pageHref(state.lang, "presale"),
       class: route.view === "presale" ? "is-on" : "",
@@ -179,7 +182,10 @@ function render() {
   const ctx = { lang: state.lang, sample: sampleByLang[state.lang], trial: state.trial, focus: route.focus, board: state.board };
   if (!state.board) state.board = { filter: "issues", openGroups: new Set(), openRecord: "", retest: new Set(), lastFocus: "" };
   ctx.board = state.board;
-  if (["integrations","subscribe","leaderboard"].includes(route.view)) renderExtra(main, ctx, route.view);
+  if (route.view === "seo") renderSeo(main, ctx, route.focus);
+  else if (route.view === "checklist") renderChecklist(main, ctx);
+  else if (route.view === "login") renderLogin(main, ctx);
+  else if (["integrations","subscribe","leaderboard"].includes(route.view)) renderExtra(main, ctx, route.view);
   else if (route.view === "presale") renderPresale(main, ctx);
   else if (route.view === "home") renderHome(main, ctx);
   else if (route.view === "not-found") {
@@ -210,6 +216,18 @@ function setLang(lang) {
   render();
 }
 
+// 来源聚合信标：只报 UTM、referrer 主机名与落地页路径，不报 IP/指纹/个人信息；每会话一次。
+try {
+  if (!sessionStorage.getItem("djt-src")) {
+    sessionStorage.setItem("djt-src", "1");
+    const q = new URLSearchParams(location.search);
+    fetch("https://dajiantai-api.onrender.com/v1/source-hit", {
+      method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
+      body: JSON.stringify({ utm_source: q.get("utm_source") || "", utm_medium: q.get("utm_medium") || "",
+        utm_campaign: q.get("utm_campaign") || "", referrer: document.referrer || "", landing: location.pathname }),
+    }).catch(() => {});
+  }
+} catch { /* storage optional */ }
 window.addEventListener("hashchange", render);
 window.addEventListener("popstate", render);
 render();

@@ -17,6 +17,9 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { ApiError, evaluateApi, rulePacksInfo } from "./evaluate-api.mjs";
 import { runAgentTrial } from "./agent-run.mjs";
 import { clientsFromEnv } from "./intent-models.mjs";
+import { googleConfig, googleStartUrl, googleCallback, newState, sessionCookie, SourceCounter } from "./auth-source.mjs";
+const sourceCounter = new SourceCounter();
+const oauthStates = new Set();
 
 const port = Number(process.env.PORT || 8787);
 const maxRecords = Number(process.env.API_MAX_RECORDS) || 500;
@@ -45,7 +48,7 @@ function corsHeaders(req) {
   if (!CORS_ORIGINS.has(origin)) return {};
   return {
     "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     Vary: "Origin",
   };
@@ -150,6 +153,44 @@ const server = createServer(async (req, res) => {
         agent_runs: true,
       });
       return;
+    }
+    if (req.method === "GET" && url.pathname === "/v1/auth/google/status") {
+      const cfg = googleConfig();
+      sendJson(res, 200, { configured: cfg.configured, provider: "google", redirect_uri: cfg.redirectUri }, corsHeaders(req));
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/v1/auth/google/start") {
+      const cfg = googleConfig();
+      if (!cfg.configured) { status = 503; throw new ApiError(503, "google_auth_not_configured", "Google sign-in is not configured on the server."); }
+      const state = newState(); oauthStates.add(state);
+      res.writeHead(302, { Location: googleStartUrl(cfg, state) }); res.end(); return;
+    }
+    if (req.method === "GET" && url.pathname === "/v1/auth/google/callback") {
+      const cfg = googleConfig();
+      const code = url.searchParams.get("code") || "";
+      const state = url.searchParams.get("state") || "";
+      if (!cfg.configured || !code || !oauthStates.delete(state)) {
+        status = 400; throw new ApiError(400, "google_auth_failed", "Invalid or expired sign-in attempt.");
+      }
+      const user = await googleCallback(cfg, code);
+      if (!user.emailVerified) { status = 401; throw new ApiError(401, "email_not_verified", "Google email is not verified."); }
+      sourceCounter.hit({ signup_source: "google", landing: "/login/" });
+      res.writeHead(302, { Location: `${cfg.siteOrigin}/login/?login=ok`, "Set-Cookie": sessionCookie(cfg, user.email) });
+      res.end(); return;
+    }
+    if (url.pathname === "/v1/source-hit") {
+      const cors = corsHeaders(req);
+      if (req.method === "OPTIONS") { res.writeHead(204, cors); res.end(); return; }
+      if (req.method !== "POST") { status = 405; throw new ApiError(405, "method_not_allowed", "Use POST."); }
+      const payload = await readBody(req);
+      sourceCounter.hit(payload || {});
+      sendJson(res, 200, { ok: true }, cors); return;
+    }
+    if (req.method === "GET" && url.pathname === "/v1/source-stats") {
+      if (!apiKeys.length) { status = 503; throw new ApiError(503, "api_not_configured", "Stats require DAJIANTAI_API_KEYS to be configured."); }
+      const provided = (req.headers.authorization || "").replace(/^Bearer\s+/i, "") || req.headers["x-api-key"];
+      if (!keyMatches(typeof provided === "string" ? provided : "")) { status = 401; throw new ApiError(401, "unauthorized", "Missing or invalid API key."); }
+      sendJson(res, 200, sourceCounter.stats()); return;
     }
     if (req.method === "GET" && url.pathname === "/v1/rule-packs") {
       const lang = url.searchParams.get("lang") === "en" ? "en" : "zh";

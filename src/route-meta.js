@@ -1,6 +1,7 @@
 import { BRAND } from "./brand.js";
 import { sampleRecordsV1 } from "./products/qa-eval/sample.js";
 import { pageHref, parseRoute } from "./routes.js";
+import { SEO_PAGES, seoPage, seoPath } from "./pages/seo-data.js";
 
 export const SITE_ORIGIN = "https://dajiantai.onrender.com";
 
@@ -113,7 +114,7 @@ export const PRESALE_SUB_META = {
 };
 
 export function routePages() {
-  return ["home", "sample", "trial", "integrations", "subscribe", "leaderboard", ...sampleRecordsV1.map((record) => `record:${record.id}`)];
+  return ["home", "sample", "trial", "integrations", "subscribe", "leaderboard", "checklist", "login", ...sampleRecordsV1.map((record) => `record:${record.id}`)];
 }
 
 const EXTRA_META={zh:{integrations:["平台接入指引｜答鉴台","案例 CSV 导出导入百炼、Dify、千帆、腾讯云 ADP、Langfuse 等平台，或连接 API 直接跑测。"],subscribe:["订阅工作台｜答鉴台","订阅预订意向：每月完整 300 条跑测与复测，报告留档。在线收款尚未开通，预订不收费。"],leaderboard:["智能体上线前验收榜单｜答鉴台","只收授权实测，同一套 300 条案例与评分口径；页面样本为虚构演示，非真实排名。"]},tw:{integrations:["平台接入指引｜答鑑台","案例 CSV 匯出匯入百煉、Dify 等平台，或連結 API 直接跑測。"],subscribe:["訂閱工作台｜答鑑台","訂閱預訂意向，在線收款尚未開通，預訂不收費。"],leaderboard:["智能體上線前驗收榜單｜答鑑台","只收授權實測；頁面樣本為虛構演示，非真實排名。"]},en:{integrations:["Platform integration guide | Dajiantai","Export cases as CSV into Bailian, Dify, Qianfan, Tencent ADP or Langfuse, or connect your agent API."],subscribe:["Subscription workspace | Dajiantai","Reserve a monthly full 300-case run plus retest. Online payment not live yet; reserving is free."],leaderboard:["Pre-launch acceptance leaderboard | Dajiantai","Authorized tests only, same 300 cases and scoring; samples shown are fictional, not a real ranking."]}};
@@ -135,6 +136,15 @@ export function routeMeta(lang, page) {
     const sub = PRESALE_SUB_META[lang][page.slice(8)] || PRESALE_META[lang];
     title = sub.title;
     description = sub.description;
+  } else if (page === "checklist") {
+    title = lang === "en" ? "AI agent 12-item self-check | Dajiantai" : "智能体免费 12 项自查｜答鉴台";
+    description = lang === "en" ? "Free 12-item pre-launch checklist with a shareable result link. Nothing stored server-side." : "免费 12 项上线前自查，生成可分享报告链接，结果只编码在链接里，不收集个人信息。";
+  } else if (page === "login") {
+    title = lang === "en" ? "Sign in | Dajiantai" : "登录注册｜答鉴台";
+    description = lang === "en" ? "Sign in with Google (Gmail). Not enabled until server keys are configured." : "用 Google（Gmail）登录注册，服务端密钥未配置时显示未开通。";
+  } else if (page.startsWith("seo:")) {
+    const sp = seoPage(page.slice(4).split("/")[1]);
+    if (sp) { title = `${sp.title}｜${lang === "en" ? "Dajiantai" : "答鉴台"}`; description = sp.description; }
   } else if (page === "not-found") {
     title = text.notFoundTitle;
     description = text.notFoundDescription;
@@ -171,6 +181,7 @@ export function routeMeta(lang, page) {
 export function appRoutes() {
   return [
     ...["zh", "tw", "en"].flatMap((lang) => routePages().map((page) => routeMeta(lang, page))),
+    ...SEO_PAGES.map((sp) => routeMeta(sp.lang, `seo:${sp.kind}/${sp.slug}`)),
     ...["zh", "tw", "en"].flatMap((lang) => [
       routeMeta(lang, "presale"),
       routeMeta(lang, "presale:cases"),
@@ -191,7 +202,8 @@ export function metaForLocation(pathname, hash = "") {
   let page = "home";
   if (route.view === "presale") page = route.focus && route.focus !== "overview" ? `presale:${route.focus}` : "presale";
   else if (route.view === "trial") page = "trial";
-  else if (["integrations","subscribe","leaderboard"].includes(route.view)) page = route.view;
+  else if (["integrations","subscribe","leaderboard","checklist","login"].includes(route.view)) page = route.view;
+  else if (route.view === "seo") { const sp = seoPage(route.focus); page = sp ? `seo:${sp.kind}/${sp.slug}` : "not-found"; }
   else if (route.view === "sample") page = route.focus ? `record:${route.focus}` : "sample";
   return routeMeta(route.lang, page);
 }

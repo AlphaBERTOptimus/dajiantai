@@ -5,6 +5,7 @@ import { en } from "../src/i18n/en.js";
 import { zh } from "../src/i18n/zh.js";
 import { tw } from "../src/i18n/tw.js";
 import { appRoutes, routeMeta, SITE_ORIGIN } from "../src/route-meta.js";
+import { SEO_PAGES, seoPage, seoPath, CHECKLIST_ITEMS } from "../src/pages/seo-data.js";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 
@@ -111,10 +112,28 @@ function personalize(shell, meta) {
     "noscript",
   );
   const pack = meta.lang === "en" ? en : meta.lang === "tw" ? tw : zh;
-  const inner =
-    meta.page === "home"
+  let inner;
+  if (meta.page.startsWith("seo:")) {
+    const sp = seoPage(meta.page.slice(4).split("/")[1]);
+    const enLang = sp.lang === "en";
+    const faqLd = JSON.stringify({ "@context": "https://schema.org", "@type": "FAQPage",
+      mainEntity: sp.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) });
+    inner = `<main><h1>${escapeText(sp.title)}</h1><p>${escapeText(sp.direct)}</p>` +
+      sp.sections.map(([t, b]) => `<h2>${escapeText(t)}</h2><p>${escapeText(b)}</p>`).join("") +
+      `<h2>${enLang ? "FAQ" : "常见问题"}</h2>` +
+      sp.faq.map(([q, a]) => `<h3>${escapeText(q)}</h3><p>${escapeText(a)}</p>`).join("") +
+      `<p><a href="${enLang ? "/en/checklist/" : "/checklist/"}">${enLang ? "Free 12-item self-check" : "免费 12 项自查"}</a> · <a href="${enLang ? "/en/trial/" : "/trial/"}">${enLang ? "Free 20-case trial" : "免费 20 条试跑"}</a></p>` +
+      SEO_PAGES.filter((x) => x.lang === sp.lang && x.slug !== sp.slug).slice(0, 4)
+        .map((x) => `<p><a href="${seoPath(x)}">${escapeText(x.title)}</a></p>`).join("") +
+      `</main><script type="application/ld+json">${faqLd}</script>`;
+  } else if (meta.page === "checklist") {
+    inner = `<main><h1>${escapeText(meta.title)}</h1><p>${escapeText(meta.description)}</p><ol>` +
+      CHECKLIST_ITEMS.map(([n, d]) => `<li>${escapeText(n)}：${escapeText(d)}</li>`).join("") + `</ol></main>`;
+  } else {
+    inner = meta.page === "home"
       ? `<main><h1>${escapeText(pack["hero.title"])}</h1><p>${escapeText(pack["hero.lede"])}</p><p>${escapeText(pack["hero.boundary"])}</p></main>`
       : `<main><h1>${escapeText(meta.title)}</h1><p>${escapeText(meta.description)}</p></main>`;
+  }
   html = replaceTag(html, /<div id="app">[\s\S]*?<\/div>/, `<div id="app">${inner}</div>`, "app shell");
   assertRootAbsoluteAssets(html);
   return html;
@@ -162,4 +181,16 @@ await writeFile(
   join(dist, "robots.txt"),
   `User-agent: *\nAllow: /\n\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`,
 );
-console.log(`emitted ${routes.length} route shells, dist 404 shells (zh/tw/en), robots.txt, and sitemap.xml`);
+const llms = `# Dajiantai / AI Agent Certification
+> Independent pre-launch acceptance for AI agents. Not government/official/ISO certification. Certificate samples are fictional. Online payment is not live yet (2026-12-31).
+
+## Free tools
+- [12-item self-check](${SITE_ORIGIN}/checklist/): shareable result link, nothing stored server-side
+- [Free 20-case trial](${SITE_ORIGIN}/trial/)
+- [Evaluation kit](${SITE_ORIGIN}/agent-eval-kit/)
+
+## Buyer questions and comparisons
+${SEO_PAGES.map((sp) => `- [${sp.title}](${SITE_ORIGIN}${seoPath(sp)}): ${sp.direct}`).join("\n")}
+`;
+await writeFile(join(dist, "llms.txt"), llms);
+console.log(`emitted ${routes.length} route shells, dist 404 shells (zh/tw/en), robots.txt, sitemap.xml, and llms.txt`);
