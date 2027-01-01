@@ -201,7 +201,9 @@ try {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
   }
-  const health = await (await fetch(`${base}/healthz`)).json();
+  const healthRes = await fetch(`${base}/healthz`, { headers: { Origin: "http://127.0.0.1:4173" } });
+  assert.equal(healthRes.headers.get("access-control-allow-origin"), "http://127.0.0.1:4173");
+  const health = await healthRes.json();
   assert.equal(health.ok, true);
   assert.equal(health.auth_configured, true);
   assert.equal(health.dual_model_configured, false);
@@ -374,6 +376,47 @@ try {
     assert.equal(nonsense.verdict, "conditional");
   } finally {
     agent.close();
+  }
+}
+
+{
+  const closedPort = 18788;
+  const closed = spawn("node", ["api/server.mjs"], {
+    cwd: new URL("..", import.meta.url).pathname,
+    env: { ...process.env, PORT: String(closedPort), DAJIANTAI_API_KEYS: "" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  try {
+    const base = `http://127.0.0.1:${closedPort}`;
+    for (let i = 0; i < 50; i += 1) {
+      try {
+        const res = await fetch(`${base}/healthz`);
+        if (res.ok) break;
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    }
+    const health = await (await fetch(`${base}/healthz`)).json();
+    assert.equal(health.auth_configured, false);
+    assert.deepEqual(health.missing_env, ["DAJIANTAI_API_KEYS"]);
+    assert.equal(health.login_open, false);
+    const evalRes = await fetch(`${base}/v1/evaluations`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    assert.equal(evalRes.status, 503);
+    const evalBody = await evalRes.json();
+    assert.equal(evalBody.error.code, "api_not_configured");
+    assert.match(evalBody.error.message, /DAJIANTAI_API_KEYS/);
+    assert.equal(evalBody.error.details.missing_env, "DAJIANTAI_API_KEYS");
+    const status = await (await fetch(`${base}/v1/auth/google/status`)).json();
+    assert.equal(status.open, false);
+    assert.equal(status.login_open, false);
+    const start = await fetch(`${base}/v1/auth/google/start`, { redirect: "manual" });
+    assert.equal(start.status, 503);
+  } finally {
+    closed.kill();
   }
 }
 

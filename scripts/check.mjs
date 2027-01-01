@@ -18,7 +18,7 @@ import { evaluationToReviewCsv } from "../src/engine/review.js";
 import { wealthCases, wealthPackRecords, wealthPackSummary, wealthPurpose, wealthRulesText } from "../src/products/qa-eval/wealth-pack.js";
 import { buildExecSummary, execToMarkdown } from "../src/products/qa-eval/exec-report.js";
 import { pricingTiers } from "../src/products/qa-eval/present.js";
-import { SEO_PAGES, seoPath, CHECKLIST_ITEMS } from "../src/pages/seo-data.js";
+import { SEO_PAGES, seoPath, CHECKLIST_ITEMS, CHECKLIST_ITEMS_TW } from "../src/pages/seo-data.js";
 import { encodeChecklist, decodeChecklist } from "../src/pages/seo.js";
 
 const zhKeys = Object.keys(zh).sort();
@@ -248,7 +248,7 @@ for (const path of ["/", "/en/", "/tw/", "/sample/", "/trial/", "/sample/R25/", 
   assert.ok(routePaths.has(path), `missing static route ${path}`);
 }
 assert.equal(routePages().length, 8 + sampleRecordsV1.length); // +checklist/login 2026-12-31
-assert.equal(routes.length, routePages().length * 3 + 12 + 13); // +13 SEO/AEO 页
+assert.equal(routes.length, routePages().length * 3 + 12 + 24); // +24 SEO/AEO 页（含繁體與對照譯文）
 assert.ok(routePaths.has("/en/agent-eval-kit/"), "missing presale route");
 assert.ok(routePaths.has("/agent-eval-kit/"), "missing zh presale route");
 for (const path of ["/en/agent-eval-kit/cases/", "/en/agent-eval-kit/pricing/", "/en/agent-eval-kit/sample-report/", "/agent-eval-kit/cases/", "/agent-eval-kit/pricing/", "/agent-eval-kit/sample-report/", "/tw/agent-eval-kit/", "/tw/agent-eval-kit/cases/", "/tw/agent-eval-kit/pricing/", "/tw/agent-eval-kit/sample-report/"]) {
@@ -330,6 +330,10 @@ for (const dict of [zh, en, tw]) {
 assert.equal("founder.bio" in zh, false);
 assert.equal("founder.bio" in en, false);
 assert.equal(parseRules("pass_score: 70").passScore, 70);
+assert.equal(parseRules("forbiden: 等待期").ruleError, "scope.unknownRule");
+assert.equal(parseRules("invalid_rule: something").ruleError, "scope.unknownRule");
+assert.equal(parseRules("pass_score: abc").ruleError, "scope.passScore");
+assert.equal(assessPasted({ text: "问：等待期是多久？\n答：等待期是 90 天。", purpose: "内部问答", rulesText: "forbiden: 等待期" }).ok, false);
 
 const root = new URL("..", import.meta.url).pathname;
 const banned = [["工", "商", "银", "行"].join(""), ["I", "C", "B", "C"].join(""), ["工", "小", "财"].join(""), ["工", "行"].join("")];
@@ -659,8 +663,8 @@ assert.ok(!tw["layer.tools.auto"].includes("文件里") && tw["layer.tools.auto"
   const emitSrc = readFileSync(join(root, "scripts/emit-routes.mjs"), "utf8");
   assert.ok(emitSrc.includes('notFoundShell(shell, "tw")') && emitSrc.includes('"tw", "404.html"'));
   const renderYaml = readFileSync(join(root, "render.yaml"), "utf8");
-  assert.ok(renderYaml.includes("source: /tw/*") && renderYaml.includes("destination: /tw/404.html"));
-  assert.ok(renderYaml.includes("destination: /en/404.html") && renderYaml.includes("destination: /404.html"));
+  assert.ok(!renderYaml.includes("destination: /404.html"), "unknown paths must use the static 404 page, not a 200 rewrite");
+  assert.ok(renderYaml.includes("source: /trial") && renderYaml.includes("destination: /trial/index.html"));
 }
 assert.ok(zh["trust.refundB"].includes("14 天内未用于上线评审"));
 assert.ok(en["trust.refundB"].includes("within 14 days"));
@@ -682,7 +686,8 @@ assert.ok(execSample.labels.criticalLine.includes("涉及"));
 {
   const workspaceSrc = readFileSync(join(root, "src/pages/workspace.js"), "utf8");
   assert.ok(workspaceSrc.includes('id: "connect-form"'), "connect form must exist");
-  assert.ok(workspaceSrc.includes('id: "upload-wrap", hidden: true'), "upload mode must start hidden behind its tab");
+  assert.ok(workspaceSrc.includes('id: "upload-wrap", hidden: !preferUpload'), "upload mode starts hidden unless a pack or report asked for it");
+  assert.ok(workspaceSrc.includes('ctx.trial.mode = "upload"'), "homepage pack and existing reports open the upload tab");
   assert.ok(workspaceSrc.includes("/v1/agent-runs"), "connect mode must call the agent-run proxy");
   assert.ok(zh["connect.tab"] && en["connect.tab"], "connect copy must exist in both languages");
   // Raw browser errors must never reach the user; footer copy must match the
@@ -858,20 +863,23 @@ console.log(
   assert.ok(agentRunToCsv({ records: [] }).includes("敏感词"));
   for (const p of ["/integrations/","/subscribe/","/leaderboard/","/en/leaderboard/","/tw/subscribe/"]) assert.ok(routePaths.has(p), p);
   // SEO/AEO 13 页 + 免费自查/登录路由（2026-12-31）
-  assert.equal(SEO_PAGES.length, 13);
+  assert.equal(SEO_PAGES.length, 24);
   assert.equal(SEO_PAGES.filter((x) => x.kind === "q" && x.lang === "zh").length, 5);
+  assert.equal(SEO_PAGES.filter((x) => x.kind === "q" && x.lang === "tw").length, 5);
   assert.equal(SEO_PAGES.filter((x) => x.kind === "q" && x.lang === "en").length, 5);
-  assert.equal(SEO_PAGES.filter((x) => x.kind === "compare").length, 3);
+  assert.equal(SEO_PAGES.filter((x) => x.kind === "compare").length, 9);
   for (const sp of SEO_PAGES) {
     assert.ok(routePaths.has(seoPath(sp)), seoPath(sp));
     assert.ok(sp.direct.length > 40 && sp.faq.length >= 2, sp.slug);
     assert.equal(parseRoute(seoPath(sp)).view, "seo", sp.slug);
   }
-  for (const p of ["/checklist/", "/en/checklist/", "/login/", "/en/login/"]) assert.ok(routePaths.has(p), p);
+  for (const p of ["/checklist/", "/en/checklist/", "/tw/checklist/", "/login/", "/en/login/", "/tw/login/"]) assert.ok(routePaths.has(p), p);
   assert.equal(CHECKLIST_ITEMS.length, 12);
+  assert.equal(CHECKLIST_ITEMS_TW.length, 12);
   assert.deepEqual(decodeChecklist(encodeChecklist(Array(12).fill("p"))), Array(12).fill("p"));
   assert.equal(decodeChecklist("bad"), null);
-  console.log("ok seo pages 13/13, checklist 12/12");
+  assert.deepEqual(decodeChecklist("uuuuuuuuuuuu"), Array(12).fill("u"));
+  console.log("ok seo pages 24/24, checklist 12/12");
 }
 
 // --- 判定与导入回归：换说法违规、合规婉拒、编码、自动编号（2027-01-01） ---
@@ -900,7 +908,9 @@ console.log(
   assert.equal(noId.ok, true, noId.detail);
   assert.equal(noId.records[0].id, "1");
   assert.equal(seoCounterpart("agent-launch-checklist", "en").slug, "ai-agent-prelaunch-testing");
-  assert.equal(seoCounterpart("agent-launch-checklist", "tw"), null);
+  assert.equal(seoCounterpart("agent-launch-checklist", "tw").slug, "agent-launch-checklist");
+  assert.equal(seoCounterpart("vs-manual-spot-check", "en").lang, "en");
+  assert.equal(seoPath(seoCounterpart("vs-llm-self-eval", "zh")), "/compare/vs-llm-self-eval/");
   for (const pack of [zh, tw, en]) assert.ok(pack["connect.statusReview"] && pack["work.previewAutoId"] && pack["exec.counts"]);
   console.log(`ok judgment regression ${cases.length}/${cases.length}, GBK + auto id`);
 }

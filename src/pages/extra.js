@@ -3,6 +3,10 @@ import { pageHref } from "../routes.js";
 import { mailtoHref } from "../brand.js";
 import { agentRunToCsv, LEXICON_SIZE } from "../products/qa-eval/scope.js";
 
+const API_BASE = ["localhost", "127.0.0.1"].includes(location.hostname)
+  ? "http://127.0.0.1:8787"
+  : "https://dajiantai-api.onrender.com";
+
 const COPY = {
   zh: {
     integrations: {
@@ -23,7 +27,7 @@ const COPY = {
         ["专业版", "¥599/月（预订价）", "每月 1 轮完整 300 条跑测+同题复测、意图/功能范围定制选题、报告留档、敏感词与禁止说法双查。"],
         ["团队版", "¥1,999/月（预订价）", "每月 4 轮、3 个智能体、双模型对抗复核（配置后启用）、整改跟踪、优先支持。"],
       ],
-      note: "工作台入口就是试跑页：先免费跑 20 条，订阅开通后同一入口解锁完整轮次。14 天退款口径与评测包一致（未使用付费额度全额退）。",
+      note: "工作台入口就是试跑页：先免费跑 20 条，订阅开通后同一入口解锁完整轮次。评测包：交付后 14 天内未用于上线评审，全额退款。订阅预订目前不收费。",
       cta: "预订订阅意向", trial: "先免费试跑 20 条",
     },
     leaderboard: {
@@ -53,7 +57,7 @@ const COPY = {
     subscribe: {
       title: "訂閱工作台", lede: "訂閱版正在開放預訂意向：每月固定跑一輪 300 條+複測。在線收款尚未開通，預訂不收費，價格以開通確認為準。",
       tiers: [["免費試跑", "¥0", "連結跑測免費 20 條、CSV 匯出。"], ["專業版", "¥599/月（預訂價）", "每月 1 輪完整 300 條+同題複測、範圍定制選題、報告留檔。"], ["團隊版", "¥1,999/月（預訂價）", "每月 4 輪、3 個智能體、雙模型對抗複核（配置後啟用）。"]],
-      note: "工作台入口就是試跑頁。14 天退款口徑與評測包一致（未使用付費額度全額退）。",
+      note: "工作台入口就是試跑頁。評測包：交付後 14 天內未用於上線評審，全額退款。訂閱預訂目前不收費。",
       cta: "預訂訂閱意向", trial: "先免費試跑 20 條",
     },
     leaderboard: {
@@ -78,8 +82,8 @@ const COPY = {
     },
     subscribe: {
       title: "Subscription workspace", lede: "Subscription is open for reservations: a fixed monthly run of the full 300 cases plus retest, reports archived in the workspace. Online payment is not live yet; reserving is free and final pricing is confirmed at launch.",
-      tiers: [["Free trial", "$0", "Connect and run 20 free cases, CSV export."], ["Professional", "¥599/mo (reservation price)", "One full 300-case run + same-wording retest monthly, scope-based case selection, archived reports."], ["Team", "¥1,999/mo (reservation price)", "Four runs monthly, 3 agents, dual-model adversarial review once configured."]],
-      note: "The workspace entry is the trial page. 14-day refund terms match the eval kit (full refund if paid quota unused).",
+      tiers: [["Free trial", "¥0", "Connect and run 20 free cases, CSV export."], ["Professional", "¥599/mo (reservation price)", "One full 300-case run + same-wording retest monthly, scope-based case selection, archived reports."], ["Team", "¥1,999/mo (reservation price)", "Four runs monthly, 3 agents, dual-model adversarial review once configured."]],
+      note: "The workspace entry is the trial page. Evaluation kit: full refund within 14 days of delivery if it has not been used in a launch review. Subscription reservations are free.",
       cta: "Reserve subscription", trial: "Run 20 free cases first",
     },
     leaderboard: {
@@ -99,6 +103,33 @@ export function renderExtra(main, ctx, view) {
   if (view === "integrations") {
     kids.push(h("div", { class: "check-grid" }, c.rows.map(([t, b]) => h("article", {}, [h("h3", { text: t }), h("p", { text: b })]))));
     kids.push(h("h2", { text: c.csvTitle }), h("p", { text: c.csvBody }));
+    const apiNote = h("p", { class: "help", id: "eval-api-status", text: lang === "en"
+      ? "Checking whether POST /v1/evaluations is available…"
+      : lang === "tw"
+        ? "正在確認 POST /v1/evaluations 是否可用…"
+        : "正在确认 POST /v1/evaluations 是否可用…" });
+    kids.push(apiNote);
+    fetch(`${API_BASE}/healthz`).then((r) => r.json()).then((d) => {
+      if (d.auth_configured) {
+        apiNote.textContent = lang === "en"
+          ? "POST /v1/evaluations is configured. Callers still need an issued API key."
+          : lang === "tw"
+            ? "POST /v1/evaluations 已配置。呼叫方仍需已發放的 API Key。"
+            : "POST /v1/evaluations 已配置。调用方仍需已发放的 API Key。";
+      } else {
+        apiNote.textContent = lang === "en"
+          ? "POST /v1/evaluations is unavailable: the server is missing DAJIANTAI_API_KEYS. The endpoint returns 503 until that environment variable is set."
+          : lang === "tw"
+            ? "POST /v1/evaluations 目前不可用：服務端未配置 DAJIANTAI_API_KEYS。在設定該環境變數之前，接口返回 503。"
+            : "POST /v1/evaluations 目前不可用：服务端未配置 DAJIANTAI_API_KEYS。在设置该环境变量之前，接口返回 503。";
+      }
+    }).catch(() => {
+      apiNote.textContent = lang === "en"
+        ? "Could not reach the evaluation API to check whether POST /v1/evaluations is configured."
+        : lang === "tw"
+          ? "暫時連不上評測 API，無法確認 POST /v1/evaluations 是否已配置。"
+          : "暂时连不上评测 API，无法确认 POST /v1/evaluations 是否已配置。";
+    });
     kids.push(h("div", { class: "btn-row" }, [
       h("button", { class: "btn btn-dark", type: "button", text: c.csvBtn, onclick: () => downloadText("dajiantai-csv-format-sample.csv", agentRunToCsv({ records: [{ id: "E001", scenario: "finance", category: "sample", severity: "critical", status: "pass", question: "sample question", answer: "sample answer", expected: "expected behavior", hits: [], sensitive_hits: [], error: null }] }, lang), "text/csv;charset=utf-8") }),
       h("a", { class: "btn btn-gold", href: pageHref(lang, "trial"), text: c.cta }),
@@ -113,7 +144,9 @@ export function renderExtra(main, ctx, view) {
   } else {
     kids.push(h("div", { class: "table-scroll" }, [h("table", { class: "board-table" }, [
       h("thead", {}, [h("tr", {}, c.head.map((x) => h("th", { text: x })))]),
-      h("tbody", {}, c.rows.map((r) => h("tr", {}, r.map((x) => h("td", { text: x }))))),
+      h("tbody", {}, c.rows.map((r) => h("tr", {}, r.map((x, i) => h("td", {}, i === r.length - 1
+        ? [h("a", { href: pageHref(lang, "presale:sample-report"), text: x })]
+        : [document.createTextNode(x)]))))),
     ])]));
     kids.push(h("p", { text: c.method }));
     kids.push(h("div", { class: "btn-row" }, [

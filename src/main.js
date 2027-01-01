@@ -7,6 +7,7 @@ import { renderWorkspace } from "./pages/workspace.js";
 import { renderExtra } from "./pages/extra.js";
 import { renderSeo, renderChecklist, renderLogin } from "./pages/seo.js";
 import { seoCounterpart, seoPage, seoPath } from "./pages/seo-data.js";
+import { sampleRecordsV1 } from "./products/qa-eval/sample.js";
 import { metaForLocation } from "./route-meta.js";
 import { pageHref, parseRoute, switchLangPath } from "./routes.js";
 import { h } from "./ui/dom.js";
@@ -78,11 +79,14 @@ function applyRouteHead(pathname, hash) {
 
 function render() {
   let route = currentRoute();
-  const article = route.view === "seo" ? seoPage(route.focus) : null;
+  const article = route.view === "seo" ? seoPage(route.focus, route.lang) || seoPage(route.focus) : null;
   if (article && article.lang !== route.lang) {
     // 旧的错语言链接（如 /en/q/中文文章/）转到对应译文，没有译文就回原文。
     history.replaceState({}, "", seoPath(seoCounterpart(route.focus, route.lang) || article));
     route = currentRoute();
+  }
+  if (route.view === "sample" && route.focus && !sampleRecordsV1.some((record) => record.id === route.focus)) {
+    route = { ...route, view: "not-found", focus: "" };
   }
   state.lang = route.lang;
   const t = translate(state.lang);
@@ -221,10 +225,11 @@ function render() {
 
 function setLang(lang) {
   const route = currentRoute();
-  let next = `${switchLangPath(location.pathname, lang)}${location.hash}`;
+  const search = location.search || "";
+  let next = `${switchLangPath(location.pathname, lang)}${search}${location.hash}`;
   if (route.view === "seo") {
     const match = seoCounterpart(route.focus, lang);
-    next = match ? seoPath(match) : pageHref(lang, "home");
+    next = match ? `${seoPath(match)}${search}` : `${pageHref(lang, "home")}${search}`;
   }
   history.pushState({}, "", next);
   render();

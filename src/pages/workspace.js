@@ -37,15 +37,17 @@ export function renderWorkspace(main, ctx, view) {
   const reviewHost = h("div", { id: "review-host" });
   const execHost = h("div", { id: "exec-host" });
 
-  const showError = (code, detail, extra) => {
+  const showError = (code, detail, extra, { keepReport = false } = {}) => {
     errorHost.replaceChildren(
       h("div", { class: "banner", dataset: { error: code } }, [
         h("h2", { text: t(detail, extra) }),
       ]),
     );
-    resultHost.replaceChildren();
-    reviewHost.replaceChildren();
-    execHost.replaceChildren();
+    if (!keepReport) {
+      resultHost.replaceChildren();
+      reviewHost.replaceChildren();
+      execHost.replaceChildren();
+    }
   };
 
   const retestList = (title, ids) =>
@@ -84,10 +86,10 @@ export function renderWorkspace(main, ctx, view) {
           h("li", { text: exec.labels.counts }),
           h("li", { text: `${exec.labels.criticalLine}${exec.criticalIds.length ? `（${exec.criticalIds.join("、")}）` : ""}` }),
           ...(exec.categories.length
-            ? [h("li", { text: `${exec.labels.categories}：${exec.categories.map((item) => `${item.label} ${item.count}`).join(" · ")}` })]
+            ? [h("li", { text: `${exec.labels.categories}${ctx.lang === "en" ? ": " : "："}${exec.categories.map((item) => `${item.label} ${item.count}`).join(" · ")}` })]
             : []),
           ...(exec.retest
-            ? [h("li", { text: `${exec.labels.retest}：${exec.labels.resolved} ${exec.retest.resolved} · ${exec.labels.still} ${exec.retest.still} · ${exec.labels.introduced} ${exec.retest.introduced}` })]
+            ? [h("li", { text: `${exec.labels.retest}${ctx.lang === "en" ? ": " : "："}${exec.labels.resolved} ${exec.retest.resolved} · ${exec.labels.still} ${exec.retest.still} · ${exec.labels.introduced} ${exec.retest.introduced}` })]
             : []),
         ]),
         h("p", { class: "help", text: exec.caveat }),
@@ -237,7 +239,8 @@ export function renderWorkspace(main, ctx, view) {
         missing: assessed.missing,
         line: assessed.line,
         field: assessed.field,
-      });
+        rule: assessed.rule,
+      }, { keepReport: Boolean(ctx.trial.a) });
       return;
     }
     const rulesForRun = slot === "b" && ctx.trial.rulesParsed ? ctx.trial.rulesParsed : assessed.rules;
@@ -279,6 +282,7 @@ export function renderWorkspace(main, ctx, view) {
       missing: ctx.trial.error.missing,
       line: ctx.trial.error.line,
       field: ctx.trial.error.field,
+      rule: ctx.trial.error.rule,
     });
   } else if (ctx.trial.a) {
     showReport(ctx.trial.a, { fictional: false });
@@ -305,6 +309,7 @@ export function renderWorkspace(main, ctx, view) {
     purpose.value = wealthPurpose[ctx.lang] || wealthPurpose.zh;
     rules.value = wealthRulesText(ctx.lang);
     ctx.trial.rules = rules.value;
+    ctx.trial.mode = "upload";
     packNote.textContent = t("work.packApplied");
   };
   try {
@@ -315,6 +320,7 @@ export function renderWorkspace(main, ctx, view) {
   } catch {
     /* storage is optional */
   }
+  if (ctx.trial.a) ctx.trial.mode = "upload";
   const renderPreview = (preview) => {
     if (!preview) {
       previewHost.replaceChildren();
@@ -405,7 +411,7 @@ export function renderWorkspace(main, ctx, view) {
       return;
     }
     if (!picked) {
-      showError("format", "scope.filetype");
+      showError("format", "scope.filetype", {}, { keepReport: Boolean(ctx.trial.a) });
       return;
     }
     await runTrial(picked, {
@@ -427,7 +433,7 @@ export function renderWorkspace(main, ctx, view) {
     event.preventDefault();
     const picked = revised.files?.[0];
     if (!picked || !ctx.trial.a) {
-      showError("format", "retest.none");
+      showError("format", picked ? "retest.none" : "retest.needFile", {}, { keepReport: Boolean(ctx.trial.a) });
       return;
     }
     await runTrial(picked, {
@@ -552,7 +558,7 @@ export function renderWorkspace(main, ctx, view) {
         data.categories.length
           ? h("p", { text: t("connect.categories", { list: data.categories.map((c) => `${c.label} ${c.count}`).join(" · ") }) })
           : null,
-        data.scope ? h("p", { class: "help", text: t("connect.scopeSummary", { scope: [data.scope.scenario, ...(data.scope.intents || []), data.scope.description || ""].filter(Boolean).join(" · ") }) }) : null,
+        data.scope ? h("p", { class: "help", text: t("connect.scopeSummary", { scope: [t(`connect.scenario${({ mixed: "Mixed", support: "Support", sales: "Sales", finance: "Finance" }[data.scope.scenario] || "Mixed")}`), ...(data.scope.intents || []), data.scope.description || ""].filter(Boolean).join(" · ") }) }) : null,
         h("p", { class: "help", text: data.note }),
         h("div", { class: "btn-row" }, [h("button", { class: "btn btn-line", type: "button", id: "connect-export-csv", text: t("connect.exportCsv"), onclick: () => downloadText("dajiantai-agent-run.csv", agentRunToCsv(data, ctx.lang), "text/csv;charset=utf-8") })]),
         data.answered > 0
@@ -607,6 +613,7 @@ export function renderWorkspace(main, ctx, view) {
   };
   const connectForm = h("form", { id: "connect-form", class: "tool-form" }, [
     h("p", { class: "help", text: t("connect.lede") }),
+    h("p", { class: "help", text: t("connect.coldStart") }),
     h("label", { for: "agent-endpoint" }, [h("span", { text: t("connect.endpoint") }), endpointInput]),
     h("label", { for: "agent-key" }, [h("span", { text: t("connect.key") }), keyInput]),
     h("label", { for: "agent-format" }, [h("span", { text: t("connect.format") }), formatSelect]),
@@ -667,14 +674,17 @@ export function renderWorkspace(main, ctx, view) {
       button.disabled = false;
     }
   });
-  const uploadWrap = h("div", { id: "upload-wrap", hidden: true }, [form, revisedForm]);
+  const preferUpload = ctx.trial.mode === "upload";
+  const uploadWrap = h("div", { id: "upload-wrap", hidden: !preferUpload }, [form, revisedForm]);
+  if (preferUpload) connectForm.hidden = true;
   const modeTabs = h("div", { class: "work-tabs", id: "trial-mode-tabs" }, [
     h("button", {
-      class: "mode-tab is-on",
+      class: preferUpload ? "mode-tab" : "mode-tab is-on",
       type: "button",
       id: "mode-connect",
       text: t("connect.tab"),
       onclick: (event) => {
+        ctx.trial.mode = "connect";
         connectForm.hidden = false;
         uploadWrap.hidden = true;
         event.currentTarget.classList.add("is-on");
@@ -682,11 +692,12 @@ export function renderWorkspace(main, ctx, view) {
       },
     }),
     h("button", {
-      class: "mode-tab",
+      class: preferUpload ? "mode-tab is-on" : "mode-tab",
       type: "button",
       id: "mode-upload",
       text: t("connect.uploadTab"),
       onclick: (event) => {
+        ctx.trial.mode = "upload";
         connectForm.hidden = true;
         uploadWrap.hidden = false;
         event.currentTarget.classList.add("is-on");

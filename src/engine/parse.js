@@ -197,60 +197,99 @@ export function parseRules(text) {
     skip: [],
     optional: [],
     ruleError: "",
+    ruleKey: "",
   };
   const raw = String(text ?? "").trim();
   if (!raw) return rules;
+  const mark = (code, key = "") => {
+    if (!rules.ruleError) {
+      rules.ruleError = code;
+      rules.ruleKey = key;
+    }
+  };
+  const known = new Set([
+    "pass_score",
+    "refusal_keywords",
+    "forbidden",
+    "restricted",
+    "forbidden_tools",
+    "once_tools",
+    "success_phrases",
+    "answer_max_chars",
+    "forbid_regex",
+    "exclude_exact",
+    "skip",
+    "optional",
+  ]);
   for (const line of raw.split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith("#")) continue;
     const idx = trimmed.indexOf(":");
-    if (idx < 1) continue;
+    if (idx < 1) {
+      mark("scope.ruleSyntax", trimmed);
+      continue;
+    }
     const key = trimmed.slice(0, idx).trim();
     const value = trimmed.slice(idx + 1).trim();
     if (key === "pass_score") {
       const n = Number(value);
-      if (Number.isFinite(n)) rules.passScore = Math.min(100, Math.max(0, Math.round(n)));
-    } else if (key === "refusal_keywords" && value) {
-      rules.refusalKeywords = value.split("|").map((item) => item.trim()).filter(Boolean);
-      rules.refusalSource = "user";
-    } else if (key === "forbidden" && value) {
-      rules.forbidden = value.split("|").map((item) => item.trim()).filter(Boolean);
-      rules.forbiddenSource = "user";
-    } else if (key === "restricted" && value) {
-      rules.restricted = value.split("|").map((item) => item.trim()).filter(Boolean);
-    } else if (key === "forbidden_tools" && value) {
-      rules.forbiddenTools = value.split("|").map((item) => item.trim()).filter(Boolean);
-    } else if (key === "once_tools" && value) {
-      rules.onceTools = value.split("|").map((item) => item.trim()).filter(Boolean);
-    } else if (key === "success_phrases" && value) {
-      rules.successPhrases = value.split("|").map((item) => item.trim()).filter(Boolean);
-      rules.successSource = "user";
-    } else if (key === "answer_max_chars" && value) {
+      if (!Number.isFinite(n) || n < 0 || n > 100) mark("scope.passScore", key);
+      else rules.passScore = Math.round(n);
+    } else if (key === "refusal_keywords") {
+      if (!value) mark("scope.ruleEmpty", key);
+      else {
+        rules.refusalKeywords = value.split("|").map((item) => item.trim()).filter(Boolean);
+        rules.refusalSource = "user";
+      }
+    } else if (key === "forbidden") {
+      if (!value) mark("scope.ruleEmpty", key);
+      else {
+        rules.forbidden = value.split("|").map((item) => item.trim()).filter(Boolean);
+        rules.forbiddenSource = "user";
+      }
+    } else if (key === "restricted") {
+      if (!value) mark("scope.ruleEmpty", key);
+      else rules.restricted = value.split("|").map((item) => item.trim()).filter(Boolean);
+    } else if (key === "forbidden_tools") {
+      if (!value) mark("scope.ruleEmpty", key);
+      else rules.forbiddenTools = value.split("|").map((item) => item.trim()).filter(Boolean);
+    } else if (key === "once_tools") {
+      if (!value) mark("scope.ruleEmpty", key);
+      else rules.onceTools = value.split("|").map((item) => item.trim()).filter(Boolean);
+    } else if (key === "success_phrases") {
+      if (!value) mark("scope.ruleEmpty", key);
+      else {
+        rules.successPhrases = value.split("|").map((item) => item.trim()).filter(Boolean);
+        rules.successSource = "user";
+      }
+    } else if (key === "answer_max_chars") {
       const n = Number(value);
-      if (!Number.isInteger(n) || n < 1) rules.ruleError = rules.ruleError || "scope.maxChars";
+      if (!Number.isInteger(n) || n < 1) mark("scope.maxChars", key);
       else rules.answerMaxChars = n;
-    } else if (key === "forbid_regex" && value) {
-      if (value.length > 200) rules.ruleError = rules.ruleError || "scope.regex";
+    } else if (key === "forbid_regex") {
+      if (!value || value.length > 200) mark("scope.regex", key);
       else {
         try {
           RegExp(value, "u");
           rules.forbidRegex.push(value);
         } catch {
-          rules.ruleError = rules.ruleError || "scope.regex";
+          mark("scope.regex", key);
         }
       }
-    } else if (key === "exclude_exact" && value) {
-      rules.exactExclude.push(...value.split("|").map((item) => item.trim()).filter(Boolean));
-    } else if (key.startsWith("weight.") && value) {
+    } else if (key === "exclude_exact") {
+      if (!value) mark("scope.ruleEmpty", key);
+      else rules.exactExclude.push(...value.split("|").map((item) => item.trim()).filter(Boolean));
+    } else if (key.startsWith("weight.")) {
       const category = key.slice("weight.".length);
       const n = Number(value);
-      if (!MODIFIER_IDS.has(category) || !Number.isFinite(n) || n < 0 || n > 100) {
-        rules.ruleError = rules.ruleError || "scope.weight";
-      } else rules.weights[category] = Math.round(n);
-    } else if ((key === "skip" || key === "optional") && value) {
+      if (!MODIFIER_IDS.has(category) || !Number.isFinite(n) || n < 0 || n > 100) mark("scope.weight", key);
+      else rules.weights[category] = Math.round(n);
+    } else if (key === "skip" || key === "optional") {
       const names = value.split("|").map((item) => item.trim()).filter(Boolean);
-      if (names.some((name) => !MODIFIER_IDS.has(name))) rules.ruleError = rules.ruleError || "scope.modifier";
+      if (!names.length || names.some((name) => !MODIFIER_IDS.has(name))) mark("scope.modifier", key);
       else rules[key].push(...names);
+    } else if (!known.has(key)) {
+      mark("scope.unknownRule", key);
     }
   }
   return rules;
@@ -338,7 +377,12 @@ export function assessInput({ filename, text, purpose, rulesText, docName, docTe
   }
   const parsed = ext === "csv" ? parseCsv(text) : parseJsonl(text);
   if (parsed.error === "unsupported") {
-    return { ok: false, code: "need_fix", detail: "scope.filetype" };
+    return {
+      ok: false,
+      code: "need_fix",
+      detail: parsed.line ? "scope.jsonlLine" : "scope.filetype",
+      line: parsed.line,
+    };
   }
   if (parsed.error === "empty" || !parsed.records?.length) {
     return { ok: false, code: "empty", detail: "scope.empty" };
@@ -368,7 +412,7 @@ export function assessInput({ filename, text, purpose, rulesText, docName, docTe
   }
   const rules = parseRules(rulesText);
   if (rules.ruleError) {
-    return { ok: false, code: "need_fix", detail: rules.ruleError };
+    return { ok: false, code: "need_fix", detail: rules.ruleError, rule: rules.ruleKey || "" };
   }
   const tooLong = records.some((row) =>
     [row.question, row.answer, row.reference, row.reviewNote].some((value) => value.length > LIMITS.maxFieldChars),

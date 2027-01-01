@@ -7,23 +7,14 @@ services:
     staticPublishPath: dist
     routes:
       - type: rewrite
-        source: /tw/*
-        destination: /tw/404.html
-      - type: rewrite
-        source: /en/*
-        destination: /en/404.html
-      - type: rewrite
-        source: /sample/*
-        destination: /index.html
-      - type: rewrite
         source: /trial
-        destination: /index.html
+        destination: /trial/index.html
       - type: rewrite
-        source: /trial/*
-        destination: /index.html
+        source: /en/trial
+        destination: /en/trial/index.html
       - type: rewrite
-        source: /*
-        destination: /404.html
+        source: /tw/trial
+        destination: /tw/trial/index.html
     headers:
       - path: /*
         name: X-Content-Type-Options

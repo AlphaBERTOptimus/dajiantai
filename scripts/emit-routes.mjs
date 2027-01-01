@@ -5,7 +5,7 @@ import { en } from "../src/i18n/en.js";
 import { zh } from "../src/i18n/zh.js";
 import { tw } from "../src/i18n/tw.js";
 import { appRoutes, routeMeta, SITE_ORIGIN } from "../src/route-meta.js";
-import { SEO_PAGES, seoPage, seoPath, CHECKLIST_ITEMS } from "../src/pages/seo-data.js";
+import { SEO_PAGES, seoPage, seoPath, CHECKLIST_ITEMS, CHECKLIST_ITEMS_EN, CHECKLIST_ITEMS_TW } from "../src/pages/seo-data.js";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 
@@ -99,21 +99,22 @@ function personalize(shell, meta) {
   const pack = meta.lang === "en" ? en : meta.lang === "tw" ? tw : zh;
   let inner;
   if (meta.page.startsWith("seo:")) {
-    const sp = seoPage(meta.page.slice(4).split("/")[1]);
+    const sp = seoPage(meta.page.slice(4).split("/")[1], meta.lang);
     const enLang = sp.lang === "en";
+    const twLang = sp.lang === "tw";
     const faqLd = JSON.stringify({ "@context": "https://schema.org", "@type": "FAQPage",
       mainEntity: sp.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) });
     inner = `<main><h1>${escapeText(sp.title)}</h1><p>${escapeText(sp.direct)}</p>` +
       sp.sections.map(([t, b]) => `<h2>${escapeText(t)}</h2><p>${escapeText(b)}</p>`).join("") +
-      `<h2>${enLang ? "FAQ" : "常见问题"}</h2>` +
+      `<h2>${enLang ? "FAQ" : twLang ? "常見問題" : "常见问题"}</h2>` +
       sp.faq.map(([q, a]) => `<h3>${escapeText(q)}</h3><p>${escapeText(a)}</p>`).join("") +
-      `<p><a href="${enLang ? "/en/checklist/" : "/checklist/"}">${enLang ? "Free 12-item self-check" : "免费 12 项自查"}</a> · <a href="${enLang ? "/en/trial/" : "/trial/"}">${enLang ? "Free 20-case trial" : "免费 20 条试跑"}</a></p>` +
+      `<p><a href="${enLang ? "/en/checklist/" : twLang ? "/tw/checklist/" : "/checklist/"}">${enLang ? "Free 12-item self-check" : twLang ? "免費 12 項自查" : "免费 12 项自查"}</a> · <a href="${enLang ? "/en/trial/" : twLang ? "/tw/trial/" : "/trial/"}">${enLang ? "Free 20-case trial" : twLang ? "免費 20 條試跑" : "免费 20 条试跑"}</a></p>` +
       SEO_PAGES.filter((x) => x.lang === sp.lang && x.slug !== sp.slug).slice(0, 4)
         .map((x) => `<p><a href="${seoPath(x)}">${escapeText(x.title)}</a></p>`).join("") +
       `</main><script type="application/ld+json">${faqLd}</script>`;
   } else if (meta.page === "checklist") {
     inner = `<main><h1>${escapeText(meta.title)}</h1><p>${escapeText(meta.description)}</p><ol>` +
-      CHECKLIST_ITEMS.map(([n, d]) => `<li>${escapeText(n)}：${escapeText(d)}</li>`).join("") + `</ol></main>`;
+      (meta.lang === "en" ? CHECKLIST_ITEMS_EN : meta.lang === "tw" ? CHECKLIST_ITEMS_TW : CHECKLIST_ITEMS).map(([n, d]) => `<li>${escapeText(n)}：${escapeText(d)}</li>`).join("") + `</ol></main>`;
   } else {
     inner = meta.page === "home"
       ? `<main><h1>${escapeText(pack["hero.title"])}</h1><p>${escapeText(pack["hero.lede"])}</p><p>${escapeText(pack["hero.boundary"])}</p></main>`
