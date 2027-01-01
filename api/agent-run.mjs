@@ -44,35 +44,40 @@ function ipBlocked(ip) {
 }
 
 /** 校验用户端点。deps.allowPrivate 仅供本地 mock 测试注入，生产不开启。 */
+function endpointMessage(lang, zh, tw, en) {
+  return lang === "en" ? en : lang === "tw" ? tw : zh;
+}
+
 export async function assertPublicEndpoint(rawUrl, deps = {}) {
+  const lang = deps.lang === "en" || deps.lang === "tw" ? deps.lang : "zh";
   let url;
   try {
     url = new URL(String(rawUrl || ""));
   } catch {
-    throw new ApiError(400, "invalid_endpoint", "API 地址不是有效网址。");
+    throw new ApiError(400, "invalid_endpoint", endpointMessage(lang, "API 地址不是有效网址。", "API 地址不是有效網址。", "The API address is not a valid URL."));
   }
   if (url.username || url.password) {
-    throw new ApiError(400, "invalid_endpoint", "API 地址里不要带账号密码，密钥填在密钥框。");
+    throw new ApiError(400, "invalid_endpoint", endpointMessage(lang, "API 地址里不要带账号密码，密钥填在密钥框。", "API 地址裡不要帶帳號密碼，密鑰填在密鑰框。", "Do not put a username or password in the API address. Enter the key in the key field."));
   }
   const host = url.hostname.toLowerCase();
   if (!deps.allowPrivate) {
     if (url.protocol !== "https:") {
-      throw new ApiError(400, "invalid_endpoint", "只支持 https 地址（http 明文会泄露你的密钥）。");
+      throw new ApiError(400, "invalid_endpoint", endpointMessage(lang, "只支持 https 地址（http 明文会泄露你的密钥）。", "只支援 https 地址（http 明文會洩露你的密鑰）。", "Only https addresses are supported. Plain http would expose your key."));
     }
     if (!ALLOWED_PORTS.has(url.port)) {
-      throw new ApiError(400, "invalid_endpoint", "只支持 443 / 8443 端口。");
+      throw new ApiError(400, "invalid_endpoint", endpointMessage(lang, "只支持 443 / 8443 端口。", "只支援 443 / 8443 埠。", "Only ports 443 and 8443 are supported."));
     }
     if (host === "localhost" || host.endsWith(".local") || host.endsWith(".internal") || !host.includes(".")) {
-      throw new ApiError(400, "blocked_endpoint", "这个地址指向内网，不能连接。");
+      throw new ApiError(400, "blocked_endpoint", endpointMessage(lang, "这个地址指向内网，不能连接。", "這個地址指向內網，不能連接。", "This address points at a private network and cannot be reached."));
     }
     let addresses;
     try {
       addresses = isIP(host) ? [{ address: host }] : await lookup(host, { all: true });
     } catch {
-      throw new ApiError(400, "endpoint_unresolvable", "这个域名解析不了，检查一下地址。");
+      throw new ApiError(400, "endpoint_unresolvable", endpointMessage(lang, "这个域名解析不了，检查一下地址。", "這個域名解析不了，檢查一下地址。", "This domain could not be resolved. Check the address."));
     }
     if (!addresses.length || addresses.some((item) => ipBlocked(item.address))) {
-      throw new ApiError(400, "blocked_endpoint", "这个地址指向内网或保留地址，不能连接。");
+      throw new ApiError(400, "blocked_endpoint", endpointMessage(lang, "这个地址指向内网或保留地址，不能连接。", "這個地址指向內網或保留地址，不能連接。", "This address points at a private or reserved range and cannot be reached."));
     }
   }
   return url;
@@ -80,6 +85,7 @@ export async function assertPublicEndpoint(rawUrl, deps = {}) {
 
 function buildRequest(payload, question) {
   const format = payload.format || "openai";
+  const lang = payload.lang === "en" || payload.lang === "tw" ? payload.lang : "zh";
   if (format === "openai") {
     return {
       model: payload.model || "default",
@@ -91,15 +97,15 @@ function buildRequest(payload, question) {
   if (format === "custom") {
     const template = String(payload.template || "");
     if (!template.includes("{{question}}")) {
-      throw new ApiError(400, "invalid_template", "自定义模板里要留 {{question}} 占位。");
+      throw new ApiError(400, "invalid_template", endpointMessage(lang, "自定义模板里要留 {{question}} 占位。", "自訂模板裡要留 {{question}} 佔位。", "The custom template must include the {{question}} placeholder."));
     }
     try {
       return JSON.parse(template.split("{{question}}").join(JSON.stringify(question).slice(1, -1)));
     } catch {
-      throw new ApiError(400, "invalid_template", "自定义模板不是合法 JSON。");
+      throw new ApiError(400, "invalid_template", endpointMessage(lang, "自定义模板不是合法 JSON。", "自訂模板不是合法 JSON。", "The custom template is not valid JSON."));
     }
   }
-  throw new ApiError(400, "invalid_format", "format 只能是 openai / simple / custom。");
+  throw new ApiError(400, "invalid_format", endpointMessage(lang, "format 只能是 openai / simple / custom。", "format 只能是 openai / simple / custom。", "format must be openai, simple, or custom."));
 }
 
 function digPath(obj, path) {
@@ -234,6 +240,7 @@ export async function runAgentTrial(payload, deps = {}) {
     throw new ApiError(400, "invalid_body", "请求体要是 JSON 对象。");
   }
   const lang = payload.lang === "en" ? "en" : payload.lang === "tw" ? "tw" : "zh";
+  deps = { ...deps, lang };
   const scenario = FREE_SCENARIOS.includes(payload.scenario) ? payload.scenario : "mixed";
   const scopeIn = payload.scope && typeof payload.scope === "object" ? payload.scope : {};
   const scopeIntents = Array.isArray(scopeIn.intents) ? scopeIn.intents.map(String).slice(0, 30) : [];

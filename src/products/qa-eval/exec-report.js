@@ -41,7 +41,7 @@ export function buildExecSummary({ evaluation, lang = "zh", retest = null }) {
   return {
     verdict,
     verdictLabel: t(`exec.verdict.${verdict}`),
-    verdictNote: t(`exec.verdictNote.${verdict}`),
+    verdictNote: t(verdict === "no-go" && critical === 0 ? "exec.verdictNote.no-goRate" : `exec.verdictNote.${verdict}`),
     total,
     pass: summary.pass,
     fail: summary.fail,

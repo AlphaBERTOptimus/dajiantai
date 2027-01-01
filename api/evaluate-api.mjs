@@ -250,7 +250,7 @@ export async function evaluateApi(payload, deps = {}) {
   const combinedRules = [packRules, rulesText].filter(Boolean).join("\n");
   const rules = parseRules(combinedRules);
   if (rules.ruleError) {
-    throw new ApiError(400, "invalid_rules", "The rules DSL contains an invalid line.", { detail: rules.ruleError });
+    throw new ApiError(400, "invalid_rules", "The rules DSL contains an invalid line.", { detail: rules.ruleError, rule: rules.ruleKey || "" });
   }
   // No-pack baseline: with no rule pack and no custom rules the engine
   // would otherwise check against an empty forbidden list and pass

@@ -17,9 +17,8 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { ApiError, evaluateApi, rulePacksInfo } from "./evaluate-api.mjs";
 import { runAgentTrial } from "./agent-run.mjs";
 import { clientsFromEnv } from "./intent-models.mjs";
-import { googleConfig, googleStartUrl, googleCallback, newState, sessionCookie, SourceCounter } from "./auth-source.mjs";
+import { googleConfig, SourceCounter } from "./auth-source.mjs";
 const sourceCounter = new SourceCounter();
-const oauthStates = new Set();
 
 const port = Number(process.env.PORT || 8787);
 const maxRecords = Number(process.env.API_MAX_RECORDS) || 500;
@@ -148,35 +147,35 @@ const server = createServer(async (req, res) => {
         ok: true,
         service: "dajiantai-api",
         auth_configured: apiKeys.length > 0,
+        evaluations_configured: apiKeys.length > 0,
+        missing_env: apiKeys.length ? [] : ["DAJIANTAI_API_KEYS"],
+        login_open: false,
+        google_configured: googleConfig().configured,
         dual_model_configured: Boolean(intentClients),
         dual_model: { configured: Boolean(intentClients), mode: intentClients ? "adversarial_ab" : "rules_only_degraded", judge_model: process.env.INTENT_MODEL_A_MODEL || null, reviewer_model: process.env.INTENT_MODEL_B_MODEL || null },
         agent_runs: true,
-      });
+      }, corsHeaders(req));
       return;
     }
     if (req.method === "GET" && url.pathname === "/v1/auth/google/status") {
       const cfg = googleConfig();
-      sendJson(res, 200, { configured: cfg.configured, provider: "google", redirect_uri: cfg.redirectUri }, corsHeaders(req));
+      sendJson(res, 200, {
+        configured: cfg.configured,
+        open: false,
+        login_open: false,
+        provider: "google",
+        redirect_uri: cfg.redirectUri,
+        reason: "Sign-in is not open. Google keys may be present, but there is no site session or account page yet.",
+      }, corsHeaders(req));
       return;
     }
     if (req.method === "GET" && url.pathname === "/v1/auth/google/start") {
-      const cfg = googleConfig();
-      if (!cfg.configured) { status = 503; throw new ApiError(503, "google_auth_not_configured", "Google sign-in is not configured on the server."); }
-      const state = newState(); oauthStates.add(state);
-      res.writeHead(302, { Location: googleStartUrl(cfg, state) }); res.end(); return;
+      status = 503;
+      throw new ApiError(503, "login_not_open", "Sign-in is not open. Google OAuth keys do not open accounts on this site yet.");
     }
     if (req.method === "GET" && url.pathname === "/v1/auth/google/callback") {
-      const cfg = googleConfig();
-      const code = url.searchParams.get("code") || "";
-      const state = url.searchParams.get("state") || "";
-      if (!cfg.configured || !code || !oauthStates.delete(state)) {
-        status = 400; throw new ApiError(400, "google_auth_failed", "Invalid or expired sign-in attempt.");
-      }
-      const user = await googleCallback(cfg, code);
-      if (!user.emailVerified) { status = 401; throw new ApiError(401, "email_not_verified", "Google email is not verified."); }
-      sourceCounter.hit({ signup_source: "google", landing: "/login/" });
-      res.writeHead(302, { Location: `${cfg.siteOrigin}/login/?login=ok`, "Set-Cookie": sessionCookie(cfg, user.email) });
-      res.end(); return;
+      status = 503;
+      throw new ApiError(503, "login_not_open", "Sign-in is not open. Google OAuth keys do not open accounts on this site yet.");
     }
     if (url.pathname === "/v1/source-hit") {
       const cors = corsHeaders(req);
@@ -239,7 +238,7 @@ const server = createServer(async (req, res) => {
     }
     if (!apiKeys.length) {
       status = 503;
-      throw new ApiError(503, "api_not_configured", "API keys are not configured on the server.");
+      throw new ApiError(503, "api_not_configured", "Batch evaluation is unavailable because DAJIANTAI_API_KEYS is not set on the server.", { missing_env: "DAJIANTAI_API_KEYS" });
     }
     const auth = req.headers.authorization || "";
     const provided = auth.startsWith("Bearer ") ? auth.slice(7).trim() : req.headers["x-api-key"];
