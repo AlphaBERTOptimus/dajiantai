@@ -81,30 +81,15 @@ function personalize(shell, meta) {
     "og:locale:alternate",
   );
   html = replaceTag(html, /(<link rel="canonical" href=")[^"]*(")/, `$1${escapeAttr(meta.canonical)}$2`, "canonical");
-  html = replaceTag(
-    html,
-    /(<link rel="alternate" hreflang="zh-CN" href=")[^"]*(")/,
-    `$1${escapeAttr(meta.alternates["zh-CN"])}$2`,
-    "hreflang zh-CN",
-  );
-  html = replaceTag(
-    html,
-    /(<link rel="alternate" hreflang="zh-TW" href=")[^"]*(")/,
-    `$1${escapeAttr(meta.alternates["zh-TW"])}$2`,
-    "hreflang zh-TW",
-  );
-  html = replaceTag(
-    html,
-    /(<link rel="alternate" hreflang="en" href=")[^"]*(")/,
-    `$1${escapeAttr(meta.alternates.en)}$2`,
-    "hreflang en",
-  );
-  html = replaceTag(
-    html,
-    /(<link rel="alternate" hreflang="x-default" href=")[^"]*(")/,
-    `$1${escapeAttr(meta.alternates["x-default"])}$2`,
-    "hreflang x-default",
-  );
+  for (const lang of ["zh-CN", "zh-TW", "en", "x-default"]) {
+    const href = meta.alternates[lang];
+    html = replaceTag(
+      html,
+      new RegExp(`\\s*<link rel="alternate" hreflang="${lang}" href="[^"]*"[^>]*>`),
+      href ? `\n    <link rel="alternate" hreflang="${lang}" href="${escapeAttr(href)}" />` : "",
+      `hreflang ${lang}`,
+    );
+  }
   html = replaceTag(
     html,
     /(<p id="noscript-note">)[\s\S]*?(<\/p>)/,
@@ -163,14 +148,15 @@ for (const route of routes) {
   const rel = route.path === "/" ? "index.html" : `${route.path.slice(1)}index.html`;
   const file = join(dist, rel);
   await mkdir(dirname(file), { recursive: true });
-  await writeFile(file, personalize(shell, route));
+  const html = personalize(shell, route);
+  await writeFile(file, route.robots === "noindex" ? html.replace("</title>", '</title>\n    <meta name="robots" content="noindex" />') : html);
 }
 await writeFile(join(dist, "404.html"), notFoundShell(shell, "zh"));
 await mkdir(join(dist, "tw"), { recursive: true });
 await writeFile(join(dist, "tw", "404.html"), notFoundShell(shell, "tw"));
 await mkdir(join(dist, "en"), { recursive: true });
 await writeFile(join(dist, "en", "404.html"), notFoundShell(shell, "en"));
-const urls = routes.map((route) => `${SITE_ORIGIN}${route.path}`);
+const urls = routes.filter((route) => route.robots !== "noindex").map((route) => `${SITE_ORIGIN}${route.path}`);
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((url) => `  <url><loc>${url}</loc></url>`).join("\n")}

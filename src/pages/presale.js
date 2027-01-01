@@ -150,7 +150,7 @@ export const COPY = {
     pricing: {
       eyebrow: "PRE-SALE PRICING",
       h1: "Reserve now, pay when it ships",
-      lede: "One-time pricing, no subscription. Reserving creates no order and no charge; the pre-sale price is honored when checkout opens.",
+      lede: "The kit is a one-time purchase, separate from the subscription. Reserving creates no order and no charge; the pre-sale price is honored when checkout opens.",
       tiers: [
         { name: "Individual", price: "$129", body: "One-time. The full kit for one practitioner running launch reviews.", btn: "Reserve Individual", tier: "Individual $129", on: false },
         { name: "Team", price: "$249", body: "One-time. Everything in Individual, licensed for one product team, with rule-configuration templates for your own agent.", btn: "Reserve Team", tier: "Team $249", on: true },
@@ -321,7 +321,7 @@ export const COPY = {
     pricing: {
       eyebrow: "预售定价",
       h1: "先预订，交付时再付款",
-      lede: "一次性定价，没有订阅。预订不下单、不收费；开通收款时预售价照旧。",
+      lede: "评测包一次性购买，与订阅版分开。预订不下单、不收费；开通收款时预售价照旧。",
       tiers: [
         { name: "个人版", price: "¥899", body: "一次性。完整包，给一位做上线评审的人用。", btn: "预订个人版", tier: "个人版 ¥899", on: false },
         { name: "团队版", price: "¥1,699", body: "一次性。个人版全部内容，授权一个产品团队使用，另含给自家智能体用的规则配置模板。", btn: "预订团队版", tier: "团队版 ¥1,699", on: true },

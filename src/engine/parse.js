@@ -2,6 +2,28 @@ import { DEFAULT_PASS_SCORE, DEFAULT_REFUSAL_KEYWORDS, DEFAULT_SUCCESS_PHRASES, 
 import { parseToolCalls } from "./tools.js";
 
 const REQUIRED = ["id", "question", "answer"];
+// 没有编号列时按行号自动编号，所以表头只强制问题和回答两列。
+const REQUIRED_COLUMNS = ["question", "answer"];
+
+/** 中文版 Excel 常把 CSV 存成 GBK / Big5：先严格按 UTF-8 读，读不通再换编码。 */
+export function decodeText(buffer, lang = "zh") {
+  const bytes = new Uint8Array(buffer);
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+  const legacy = /^(tw|zh-TW)$/i.test(lang) ? ["big5", "gb18030"] : ["gb18030", "big5"];
+  for (const encoding of ["utf-8", ...legacy]) {
+    try {
+      return new TextDecoder(encoding, { fatal: true }).decode(bytes);
+    } catch {
+      /* try the next encoding */
+    }
+  }
+  return new TextDecoder("utf-8").decode(bytes);
+}
+
+function withAutoIds(rows, mapping) {
+  if (mapping.some((item) => item.to === "id")) return rows;
+  return rows.map((row, index) => ({ ...row, id: String(index + 1) }));
+}
 
 /** Accepted column aliases (Chinese / English variants) mapped to canonical names. */
 export const COLUMN_ALIASES = {
@@ -323,7 +345,7 @@ export function assessInput({ filename, text, purpose, rulesText, docName, docTe
   }
   const { header: mappedHeader, mapping } = mapHeader(parsed.header || []);
   const header = new Set(mappedHeader);
-  const missingColumns = REQUIRED.filter((key) => !header.has(key));
+  const missingColumns = REQUIRED_COLUMNS.filter((key) => !header.has(key));
   if (missingColumns.length) {
     return {
       ok: false,
@@ -333,7 +355,7 @@ export function assessInput({ filename, text, purpose, rulesText, docName, docTe
       mapping,
     };
   }
-  const records = normalizeRecords(canonicaliseRows(parsed.records)).filter((row) => row.id || row.question || row.answer);
+  const records = normalizeRecords(withAutoIds(canonicaliseRows(parsed.records), mapping)).filter((row) => row.id || row.question || row.answer);
   if (!records.length) return { ok: false, code: "empty", detail: "scope.empty" };
   if (records.length > LIMITS.maxRows) {
     return { ok: false, code: "quota", detail: "scope.rows", rows: records.length };
@@ -514,7 +536,7 @@ export function previewInput({ filename, text }) {
   const parsed = ext === "jsonl" ? parseJsonl(text) : ext === "csv" ? parseCsv(text) : parsePasted(text);
   if (parsed.error || !parsed.records?.length) return null;
   const { mapping } = mapHeader(parsed.header || []);
-  const records = normalizeRecords(canonicaliseRows(parsed.records));
+  const records = normalizeRecords(withAutoIds(canonicaliseRows(parsed.records), mapping));
   const seen = new Set();
   const duplicateIds = [];
   for (const row of records) {
@@ -526,6 +548,7 @@ export function previewInput({ filename, text }) {
     duplicateIds,
     total: records.length,
     rows: records.slice(0, 5).map((row) => ({ id: row.id, question: row.question, answer: row.answer })),
-    missing: REQUIRED.filter((key) => !mapping.some((item) => item.to === key)),
+    autoId: !mapping.some((item) => item.to === "id"),
+    missing: REQUIRED_COLUMNS.filter((key) => !mapping.some((item) => item.to === key)),
   };
 }

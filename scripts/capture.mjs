@@ -46,7 +46,7 @@ if (homeText.includes("19.9")) errors.push("old individual price still visible")
 if (homeText.includes("999 元")) errors.push("old team price still visible");
 if (!homeText.includes("申请试点")) errors.push("missing pilot apply");
 if (!homeText.includes("评审包")) errors.push("missing review pack");
-if (!homeText.includes("交付后删除")) errors.push("missing deletion promise");
+if (!homeText.includes("交付后 7 天内删除")) errors.push("missing deletion promise");
 if (homeText.includes("计划中") || homeText.includes("即将开放")) errors.push("placeholder status still visible");
 if (homeText.includes("预约" + "咨询")) errors.push("consult CTA present");
 if (homeText.includes("免费" + "初诊")) errors.push("intake CTA present");

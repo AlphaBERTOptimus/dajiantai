@@ -1,4 +1,4 @@
-import { assessInput, assessPasted, previewInput, recordsToCsv } from "../engine/parse.js";
+import { assessInput, assessPasted, decodeText, previewInput, recordsToCsv } from "../engine/parse.js";
 import { compareRetest, evaluateRun } from "../engine/evaluate.js";
 import { evaluationToReviewCsv } from "../engine/review.js";
 import { RULE_VERSION } from "../limits.js";
@@ -15,13 +15,8 @@ import { buildExecSummary, execToMarkdown } from "../products/qa-eval/exec-repor
 import { wealthPackRecords, wealthPurpose, wealthRulesText } from "../products/qa-eval/wealth-pack.js";
 import { taxonomyFor, agentRunToCsv } from "../products/qa-eval/scope.js";
 
-function readFile(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsText(file);
-  });
+async function readFile(file) {
+  return decodeText(await file.arrayBuffer(), document.documentElement.lang);
 }
 
 export function renderWorkspace(main, ctx, view) {
@@ -86,7 +81,7 @@ export function renderWorkspace(main, ctx, view) {
         h("h2", { class: "exec-verdict", text: exec.verdictLabel }),
         h("p", { text: exec.verdictNote }),
         h("ul", { class: "exec-metrics" }, [
-          h("li", { text: `${exec.labels.passRate}：${exec.passRate}%（${exec.pass}/${exec.total}）` }),
+          h("li", { text: exec.labels.counts }),
           h("li", { text: `${exec.labels.criticalLine}${exec.criticalIds.length ? `（${exec.criticalIds.join("、")}）` : ""}` }),
           ...(exec.categories.length
             ? [h("li", { text: `${exec.labels.categories}：${exec.categories.map((item) => `${item.label} ${item.count}`).join(" · ")}` })]
@@ -331,6 +326,7 @@ export function renderWorkspace(main, ctx, view) {
         h("h3", { text: t("work.preview") }),
         h("p", { class: "help", text: t("work.previewRows", { n: preview.total, shown: preview.rows.length }) }),
         h("p", { class: "help", text: t("work.previewMapping", { mapping }) }),
+        preview.autoId ? h("p", { class: "help", text: t("work.previewAutoId") }) : null,
         preview.missing.length
           ? h("p", { class: "banner", text: t("work.previewMissing", { missing: preview.missing.join(", ") }) })
           : null,
@@ -537,7 +533,8 @@ export function renderWorkspace(main, ctx, view) {
     unreachable: "connect.verdictUnreachable",
   };
   const renderConnectResult = (data) => {
-    const statusText = { pass: t("connect.statusPass"), fail: t("connect.statusFail"), error: t("connect.statusError") };
+    ctx.trial.connected = data.answered > 0;
+    const statusText = { pass: t("connect.statusPass"), review: t("connect.statusReview"), fail: t("connect.statusFail"), error: t("connect.statusError") };
     connectResult.replaceChildren(
       h("section", { class: `exec-report exec-${data.verdict}`, id: "connect-report" }, [
         h("h2", { class: "exec-verdict", text: t(verdictKey[data.verdict] || "connect.verdictUnreachable") }),
@@ -547,6 +544,7 @@ export function renderWorkspace(main, ctx, view) {
             answered: data.answered,
             pass: data.pass,
             fail: data.fail,
+            review: data.review ?? 0,
             critical: data.critical_fail,
             errors: data.errors,
           }),
@@ -572,6 +570,7 @@ export function renderWorkspace(main, ctx, view) {
                         answered: data.answered,
                         pass: data.pass,
                         fail: data.fail,
+            review: data.review ?? 0,
                         critical: data.critical_fail,
                         errors: data.errors,
                       }),
