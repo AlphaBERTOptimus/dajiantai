@@ -46,6 +46,8 @@ On the fictional sample (24 rows, labeled 虚构示例) and on a trial file:
 - Suggestions (low overlap with the reference) are labeled 推测性建议 and do not count as failures.
 - The sample includes a v1/v2 comparison. A trial can compare a second file in the same page view. Refresh clears it.
 
+The connect-my-agent run has four row results: no issue found, needs human review, risky claim hit, unanswered. Rules match wording and a set of sentence patterns; they do not understand meaning, so unseen paraphrases can be missed. CSV files may be UTF-8, GBK, or Big5. The `id` column is optional and rows are numbered when it is absent. Sign-in is hidden until accounts have real features.
+
 Trial limits, stated on the page: 60 rows, 200 KB for the log, 100 KB of `.txt` or `.md` notes. Templates:
 
 - `public/templates/qa-log-template.csv`

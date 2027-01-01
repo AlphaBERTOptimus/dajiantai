@@ -306,6 +306,7 @@ input[type="file"], textarea, input[type="url"], input[type="password"], input[t
 .connect-case p { margin: 6px 0; overflow-wrap: anywhere; }
 .connect-fail { border-left-color: var(--bad); }
 .connect-pass { border-left-color: #2e7d4f; }
+.connect-review { border-left-color: var(--gold-deep); }
 .connect-error { border-left-color: var(--gold-deep); }
 .connect-hits { color: var(--bad); font-weight: 600; }
 textarea { min-height: 88px; resize: vertical; }

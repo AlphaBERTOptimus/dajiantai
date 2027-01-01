@@ -119,3 +119,18 @@ export const SEO_PAGES = [
 ];
 export const seoPage = (slug) => SEO_PAGES.find((p) => p.slug === slug);
 export const seoPath = (p) => `${p.lang === "en" ? "/en" : ""}/${p.kind}/${p.slug}/`;
+
+// 中英文章一一对应；没有对应译文的语言不提供该文章。
+const SEO_PAIRS = [
+  ["agent-launch-checklist", "ai-agent-prelaunch-testing"],
+  ["agent-guaranteed-returns", "agent-guaranteed-returns-en"],
+  ["agent-fabricated-policy", "agent-hallucinated-policy"],
+  ["ai-agent-certification-cost", "ai-agent-certification-price"],
+  ["agent-consistency-drift", "agent-answer-consistency"],
+];
+export function seoCounterpart(slug, lang) {
+  const own = seoPage(slug);
+  if (!own || own.lang === lang) return own || null;
+  const pair = SEO_PAIRS.find((item) => item.includes(slug));
+  return (pair && pair.map(seoPage).find((item) => item?.lang === lang)) || null;
+}

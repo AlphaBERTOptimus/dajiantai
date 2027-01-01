@@ -1,7 +1,7 @@
 import { BRAND } from "./brand.js";
 import { sampleRecordsV1 } from "./products/qa-eval/sample.js";
 import { pageHref, parseRoute } from "./routes.js";
-import { SEO_PAGES, seoPage, seoPath } from "./pages/seo-data.js";
+import { SEO_PAGES, seoCounterpart, seoPage, seoPath } from "./pages/seo-data.js";
 
 export const SITE_ORIGIN = "https://dajiantai.onrender.com";
 
@@ -141,7 +141,7 @@ export function routeMeta(lang, page) {
     description = lang === "en" ? "Free 12-item pre-launch checklist with a shareable result link. Nothing stored server-side." : "免费 12 项上线前自查，生成可分享报告链接，结果只编码在链接里，不收集个人信息。";
   } else if (page === "login") {
     title = lang === "en" ? "Sign in | Dajiantai" : "登录注册｜答鉴台";
-    description = lang === "en" ? "Sign in with Google (Gmail). Not enabled until server keys are configured." : "用 Google（Gmail）登录注册，服务端密钥未配置时显示未开通。";
+    description = lang === "en" ? "Sign-in is not open yet. The free trial needs no account." : "登录暂未开放，免费试跑不用登录。";
   } else if (page.startsWith("seo:")) {
     const sp = seoPage(page.slice(4).split("/")[1]);
     if (sp) { title = `${sp.title}｜${lang === "en" ? "Dajiantai" : "答鉴台"}`; description = sp.description; }
@@ -156,6 +156,20 @@ export function routeMeta(lang, page) {
   const zhPath = pageHref("zh", page);
   const twPath = pageHref("tw", page);
   const enPath = pageHref("en", page);
+  let alternates = {
+    "zh-CN": `${SITE_ORIGIN}${zhPath}`,
+    "zh-TW": `${SITE_ORIGIN}${twPath}`,
+    en: `${SITE_ORIGIN}${enPath}`,
+    "x-default": `${SITE_ORIGIN}${zhPath}`,
+  };
+  if (page.startsWith("seo:")) {
+    const slug = page.slice(4).split("/")[1];
+    const zhPage = seoCounterpart(slug, "zh");
+    const enPage = seoCounterpart(slug, "en");
+    alternates = { "x-default": `${SITE_ORIGIN}${seoPath(zhPage || enPage)}` };
+    if (zhPage) alternates["zh-CN"] = `${SITE_ORIGIN}${seoPath(zhPage)}`;
+    if (enPage) alternates.en = `${SITE_ORIGIN}${seoPath(enPage)}`;
+  }
   return {
     lang,
     page,
@@ -165,16 +179,11 @@ export function routeMeta(lang, page) {
     description,
     siteName: BRAND.name[lang] || BRAND.name.zh,
     canonical: `${SITE_ORIGIN}${path}`,
-    alternates: {
-      "zh-CN": `${SITE_ORIGIN}${zhPath}`,
-      "zh-TW": `${SITE_ORIGIN}${twPath}`,
-      en: `${SITE_ORIGIN}${enPath}`,
-      "x-default": `${SITE_ORIGIN}${zhPath}`,
-    },
+    alternates,
     ogLocale: text.locale,
     ogLocaleAlternate: lang === "en" ? copy.zh.locale : copy.en.locale,
     noscript: text.noscript,
-    robots: page === "not-found" ? "noindex" : "index, follow",
+    robots: page === "not-found" || page === "login" ? "noindex" : "index, follow",
   };
 }
 

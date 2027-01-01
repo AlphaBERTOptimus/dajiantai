@@ -6,6 +6,7 @@ import { renderPresale } from "./pages/presale.js";
 import { renderWorkspace } from "./pages/workspace.js";
 import { renderExtra } from "./pages/extra.js";
 import { renderSeo, renderChecklist, renderLogin } from "./pages/seo.js";
+import { seoCounterpart, seoPage, seoPath } from "./pages/seo-data.js";
 import { metaForLocation } from "./route-meta.js";
 import { pageHref, parseRoute, switchLangPath } from "./routes.js";
 import { h } from "./ui/dom.js";
@@ -69,11 +70,20 @@ function applyRouteHead(pathname, hash) {
     document.head.append(canonical);
   }
   canonical.setAttribute("href", meta.canonical);
+  for (const node of document.querySelectorAll('link[rel="alternate"][hreflang]')) {
+    if (!meta.alternates[node.getAttribute("hreflang")]) node.remove();
+  }
   for (const [hreflang, href] of Object.entries(meta.alternates)) setAlternate(hreflang, href);
 }
 
 function render() {
-  const route = currentRoute();
+  let route = currentRoute();
+  const article = route.view === "seo" ? seoPage(route.focus) : null;
+  if (article && article.lang !== route.lang) {
+    // 旧的错语言链接（如 /en/q/中文文章/）转到对应译文，没有译文就回原文。
+    history.replaceState({}, "", seoPath(seoCounterpart(route.focus, route.lang) || article));
+    route = currentRoute();
+  }
   state.lang = route.lang;
   const t = translate(state.lang);
   applyRouteHead(location.pathname, location.hash);
@@ -94,7 +104,6 @@ function render() {
     navLink("subscribe", state.lang === "en" ? "Subscribe" : state.lang === "tw" ? "訂閱" : "订阅"),
     navLink("leaderboard", state.lang === "en" ? "Leaderboard" : state.lang === "tw" ? "榜單" : "榜单"),
     navLink("checklist", state.lang === "en" ? "Checklist" : state.lang === "tw" ? "免費自查" : "免费自查"),
-    navLink("login", state.lang === "en" ? "Sign in" : state.lang === "tw" ? "登入" : "登录"),
     h("a", {
       href: pageHref(state.lang, "presale"),
       class: route.view === "presale" ? "is-on" : "",
@@ -211,7 +220,12 @@ function render() {
 }
 
 function setLang(lang) {
-  const next = `${switchLangPath(location.pathname, lang)}${location.hash}`;
+  const route = currentRoute();
+  let next = `${switchLangPath(location.pathname, lang)}${location.hash}`;
+  if (route.view === "seo") {
+    const match = seoCounterpart(route.focus, lang);
+    next = match ? seoPath(match) : pageHref(lang, "home");
+  }
   history.pushState({}, "", next);
   render();
 }
@@ -228,6 +242,16 @@ try {
     }).catch(() => {});
   }
 } catch { /* storage optional */ }
+// 结果不保存，离开或刷新前提醒一次；点邮件链接不算离开。
+let openingMail = false;
+document.addEventListener("click", (event) => {
+  if (!event.target.closest?.('a[href^="mailto:"]')) return;
+  openingMail = true;
+  setTimeout(() => { openingMail = false; }, 1000);
+});
+window.addEventListener("beforeunload", (event) => {
+  if (!openingMail && (state.trial.a || state.trial.connected)) event.preventDefault();
+});
 window.addEventListener("hashchange", render);
 window.addEventListener("popstate", render);
 render();

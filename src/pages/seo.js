@@ -2,7 +2,6 @@ import { h } from "../ui/dom.js";
 import { pageHref } from "../routes.js";
 import { CHECKLIST_ITEMS, CHECKLIST_ITEMS_EN, SEO_PAGES, seoPage, seoPath } from "./seo-data.js";
 
-const API_BASE = "https://dajiantai-api.onrender.com";
 const wrap = (kids) => h("section", { class: "section" }, [h("div", { class: "wrap" }, kids)]);
 
 export function renderSeo(main, ctx, slug) {
@@ -88,23 +87,17 @@ export function renderChecklist(main, ctx) {
   refresh();
 }
 
+// 账号功能还没有可用内容（无会话接口、无留档），暂不开放登录，也不按网址参数显示「已登录」。
 export function renderLogin(main, ctx) {
-  const en = ctx.lang === "en";
-  const status = h("p", { class: "lede", text: en ? "Checking sign-in status…" : "正在确认登录开通状态…" });
-  const btn = h("a", { class: "btn btn-gold", href: `${API_BASE}/v1/auth/google/start`, text: en ? "Sign in with Google (Gmail)" : "用 Google（Gmail）登录注册" });
-  btn.style.display = "none";
+  const copy = {
+    zh: ["账号", "登录暂未开放", "免费试跑和示例都不用登录。账号功能开放后会在这里通知。", "免费 20 条试跑"],
+    tw: ["帳號", "登入暫未開放", "免費試跑和示例都不用登入。帳號功能開放後會在這裡通知。", "免費 20 條試跑"],
+    en: ["Account", "Sign-in is not open yet", "The free trial and the sample need no account. We will post here when accounts open.", "Free 20-case trial"],
+  }[ctx.lang];
   main.replaceChildren(wrap([
-    h("p", { class: "kicker", text: en ? "Account" : "账号" }),
-    h("h1", { text: en ? "Sign in" : "登录注册" }),
-    status, btn,
-    h("p", { text: en
-      ? "Google sign-in only. We do not collect passwords; keys are configured server-side via environment variables."
-      : "只走 Google 登录，不收集密码；密钥在服务端用环境变量配置，不发对话。" }),
+    h("p", { class: "kicker", text: copy[0] }),
+    h("h1", { text: copy[1] }),
+    h("p", { class: "lede", text: copy[2] }),
+    h("div", { class: "btn-row" }, [h("a", { class: "btn btn-gold", href: pageHref(ctx.lang, "trial"), text: copy[3] })]),
   ]));
-  const q = new URLSearchParams(location.search);
-  if (q.get("login") === "ok") status.textContent = en ? "Signed in." : "已登录。";
-  fetch(`${API_BASE}/v1/auth/google/status`).then((r) => r.json()).then((d) => {
-    if (d.configured) { btn.style.display = ""; if (q.get("login") !== "ok") status.textContent = en ? "Google sign-in is available." : "Google 登录已开通。"; }
-    else status.textContent = en ? "Google sign-in is not enabled yet (server keys not configured)." : "Google 登录尚未开通（服务端密钥未配置）。";
-  }).catch(() => { status.textContent = en ? "Cannot reach the API right now." : "暂时连不上 API。"; });
 }
