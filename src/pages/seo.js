@@ -45,7 +45,7 @@ export function renderChecklist(main, ctx) {
   const shared = decodeChecklist(params.get("r") || "");
   const values = shared ? [...shared] : Array(12).fill("n");
   const summary = h("p", { class: "lede", id: "checklist-summary" });
-  const linkBox = h("input", { type: "text", readonly: "", id: "checklist-link", style: "width:100%" });
+  const linkBox = h("input", { type: "text", readonly: "", id: "checklist-link" });
   const refresh = () => {
     const pass = values.filter((v) => v === "p").length;
     const fail = values.filter((v) => v === "f").length;

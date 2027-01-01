@@ -906,3 +906,6 @@ body:has(main.kit-lab) .header-inner { min-height: 60px; }
 .table-scroll{overflow-x:auto}
 .board-table{border-collapse:collapse;min-width:560px}
 .board-table th,.board-table td{border:1px solid var(--line,#2a3644);padding:.45rem .6rem;text-align:left}
+
+/* 清单页分享链接输入框：原内联样式 width:100% 被 CSP style-src 'self' 拦截，改用样式表 */
+#checklist-link { width: 100%; }

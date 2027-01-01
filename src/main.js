@@ -93,8 +93,8 @@ function render() {
     navLink("integrations", state.lang === "en" ? "Integrations" : state.lang === "tw" ? "平台接入" : "平台接入"),
     navLink("subscribe", state.lang === "en" ? "Subscribe" : state.lang === "tw" ? "訂閱" : "订阅"),
     navLink("leaderboard", state.lang === "en" ? "Leaderboard" : state.lang === "tw" ? "榜單" : "榜单"),
-    navLink("checklist", state.lang === "en" ? "Checklist" : "免费自查"),
-    navLink("login", state.lang === "en" ? "Sign in" : "登录"),
+    navLink("checklist", state.lang === "en" ? "Checklist" : state.lang === "tw" ? "免費自查" : "免费自查"),
+    navLink("login", state.lang === "en" ? "Sign in" : state.lang === "tw" ? "登入" : "登录"),
     h("a", {
       href: pageHref(state.lang, "presale"),
       class: route.view === "presale" ? "is-on" : "",
