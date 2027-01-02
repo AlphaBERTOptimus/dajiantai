@@ -82,7 +82,7 @@ const COPY = {
     },
     subscribe: {
       title: "Subscription workspace", lede: "Subscription is open for reservations: a fixed monthly run of the full 300 cases plus retest, reports archived in the workspace. Online payment is not live yet; reserving is free and final pricing is confirmed at launch.",
-      tiers: [["Free trial", "¥0", "Connect and run 20 free cases, CSV export."], ["Professional", "¥599/mo (reservation price)", "One full 300-case run + same-wording retest monthly, scope-based case selection, archived reports."], ["Team", "¥1,999/mo (reservation price)", "Four runs monthly, 3 agents, dual-model adversarial review once configured."]],
+      tiers: [["Free trial", "CNY ¥0", "Connect and run 20 free cases, CSV export."], ["Professional", "CNY ¥599/mo (reservation price)", "One full 300-case run + same-wording retest monthly, scope-based case selection, archived reports."], ["Team", "CNY ¥1,999/mo (reservation price)", "Four runs monthly, 3 agents, dual-model adversarial review once configured."]],
       note: "The workspace entry is the trial page. Evaluation kit: full refund within 14 days of delivery if it has not been used in a launch review. Subscription reservations are free.",
       cta: "Reserve subscription", trial: "Run 20 free cases first",
     },
