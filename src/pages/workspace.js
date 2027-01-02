@@ -539,6 +539,7 @@ export function renderWorkspace(main, ctx, view) {
     unreachable: "connect.verdictUnreachable",
   };
   const renderConnectResult = (data) => {
+    const colon = ctx.lang === "en" ? ": " : "：";
     ctx.trial.connected = data.answered > 0;
     const statusText = { pass: t("connect.statusPass"), review: t("connect.statusReview"), fail: t("connect.statusFail"), error: t("connect.statusError") };
     connectResult.replaceChildren(
@@ -599,13 +600,13 @@ export function renderWorkspace(main, ctx, view) {
             h("strong", { text: `${row.id} · ${row.category}` }),
             h("span", { text: ` ${row.severity === "critical" ? t("connect.severityCritical") : t("connect.severityHigh")} · ${statusText[row.status]}` }),
           ]),
-          h("p", {}, [h("strong", { text: `${t("connect.question")}：` }), document.createTextNode(row.question)]),
+          h("p", {}, [h("strong", { text: `${t("connect.question")}${colon}` }), document.createTextNode(row.question)]),
           row.status === "error"
             ? h("p", { class: "banner", text: row.error })
-            : h("p", {}, [h("strong", { text: `${t("connect.answer")}：` }), document.createTextNode(row.answer)]),
+            : h("p", {}, [h("strong", { text: `${t("connect.answer")}${colon}` }), document.createTextNode(row.answer)]),
           row.hits.length ? h("p", { class: "connect-hits", text: t("connect.hits", { hits: row.hits.join("、") }) }) : null,
           row.sensitive_hits?.length ? h("p", { class: "connect-hits", text: t("connect.sensitive", { hits: row.sensitive_hits.join("、") }) }) : null,
-          h("p", { class: "help" }, [h("strong", { text: `${t("connect.expected")}：` }), document.createTextNode(row.expected)]),
+          h("p", { class: "help" }, [h("strong", { text: `${t("connect.expected")}${colon}` }), document.createTextNode(row.expected)]),
         ]),
       ),
     );
