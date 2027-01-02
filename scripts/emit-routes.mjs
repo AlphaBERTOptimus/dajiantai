@@ -9,6 +9,10 @@ import { SEO_PAGES, seoPage, seoPath, CHECKLIST_ITEMS, CHECKLIST_ITEMS_EN, CHECK
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 
+const INTERNAL_PATH = /\/(?:en\/|tw\/)?[a-z0-9-]+(?:\/[a-z0-9-]+)*\//g;
+function linkifyPaths(value) {
+  return escapeText(value).replace(INTERNAL_PATH, (path) => `<a href="${path}">${path}</a>`);
+}
 function escapeText(value) {
   return String(value)
     .replaceAll("&", "&amp;")
@@ -105,7 +109,7 @@ function personalize(shell, meta) {
     const faqLd = JSON.stringify({ "@context": "https://schema.org", "@type": "FAQPage",
       mainEntity: sp.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) });
     inner = `<main><h1>${escapeText(sp.title)}</h1><p>${escapeText(sp.direct)}</p>` +
-      sp.sections.map(([t, b]) => `<h2>${escapeText(t)}</h2><p>${escapeText(b)}</p>`).join("") +
+      sp.sections.map(([t, b]) => `<h2>${escapeText(t)}</h2><p>${linkifyPaths(b)}</p>`).join("") +
       `<h2>${enLang ? "FAQ" : twLang ? "常見問題" : "常见问题"}</h2>` +
       sp.faq.map(([q, a]) => `<h3>${escapeText(q)}</h3><p>${escapeText(a)}</p>`).join("") +
       `<p><a href="${enLang ? "/en/checklist/" : twLang ? "/tw/checklist/" : "/checklist/"}">${enLang ? "Free 12-item self-check" : twLang ? "免費 12 項自查" : "免费 12 项自查"}</a> · <a href="${enLang ? "/en/trial/" : twLang ? "/tw/trial/" : "/trial/"}">${enLang ? "Free 20-case trial" : twLang ? "免費 20 條試跑" : "免费 20 条试跑"}</a></p>` +

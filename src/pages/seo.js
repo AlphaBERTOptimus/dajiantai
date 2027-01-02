@@ -2,6 +2,21 @@ import { h } from "../ui/dom.js";
 import { pageHref } from "../routes.js";
 import { CHECKLIST_ITEMS, CHECKLIST_ITEMS_EN, CHECKLIST_ITEMS_TW, SEO_PAGES, seoPage, seoPath } from "./seo-data.js";
 
+// DJT-06: section text may name an internal page such as /agent-eval-kit/pricing/.
+// Turn those paths into links instead of leaving them as plain text.
+const INTERNAL_PATH = /(\/(?:en\/|tw\/)?[a-z0-9-]+(?:\/[a-z0-9-]+)*\/)/g;
+function linkifyPaths(text) {
+  const out = [];
+  let last = 0;
+  for (const m of String(text).matchAll(INTERNAL_PATH)) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    out.push(h("a", { href: m[1], text: m[1] }));
+    last = m.index + m[1].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
 const wrap = (kids) => h("section", { class: "section" }, [h("div", { class: "wrap" }, kids)]);
 
 export function renderSeo(main, ctx, slug) {
@@ -27,7 +42,7 @@ export function renderSeo(main, ctx, slug) {
     h("p", { class: "kicker", text: en ? "Buyer questions" : tw ? "買家問題" : "买家问题" }),
     h("h1", { text: p.title }),
     h("p", { class: "lede", text: p.direct }),
-    ...p.sections.flatMap(([t, b]) => [h("h2", { text: t }), h("p", { text: b })]),
+    ...p.sections.flatMap(([t, b]) => [h("h2", { text: t }), h("p", {}, linkifyPaths(b))]),
     h("h2", { text: en ? "FAQ" : tw ? "常見問題" : "常见问题" }),
     ...p.faq.flatMap(([q, a]) => [h("h3", { text: q }), h("p", { text: a })]),
     h("div", { class: "btn-row" }, [
